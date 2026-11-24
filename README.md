@@ -321,12 +321,23 @@ docker run -p 8000:8000 -v wh_data:/data weather-helper
 2026-11-14已从GitHub `master`发布为`weather-helper-004`并恢复历史数据，见[发布验收](docs/deployment-20261114/README.md)。当前Git推送自动发布已暂停，待数据库持久化完成后再启用。
 
 
-2026-10 起从 Railway 迁到 CloudBase 云托管（CloudRun 容器型）。选容器型而不是云函数，
-是因为应用依赖**进程内常驻调度器**（8 个定时抓取/推送任务）和 Web Push 长驻服务，
-缩容到 0 即停摆，只有常驻实例能承载。
+2026-10 起从 Railway 迁到 CloudBase 云托管（CloudRun 容器型）。最初选容器常驻
+（Min=1）是因为采集依赖**进程内调度器**；2026-11-24 起改为**定时唤醒模式**：
+容器缩容到 0，云函数 `weather-helper-tick` 每小时 **:15 / :45** 定时 POST
+`/api/admin/tick`（凭 `ADMIN_TOKEN`）唤醒容器跑一轮按过期门控的采集周期，
+跑完随流量归零自动休眠。采集节拍、任务清单与各任务间隔沿用原调度器定义，
+每任务的上次运行时间戳持久化在 `kv_cache`（`tick:last:*`），跨重启/冷启动有效。
 
 线上地址：`https://weather-helper-312215-10-1477032709.sh.run.tcloudbase.com`
 （CloudBase 控制台 → 云托管 → weather-helper；环境 `nick-cloudbase`，上海地域）
+
+**冷启动代价**：缩容到 0 后每次唤醒（含用户访问触发）都要先从 PostgreSQL 全量重建
+本地查询缓存（约 60 万行、2~4 分钟），期间业务 API 返回 503 + `Retry-After: 5`，
+`/api/health` 与 `/api/instance` 始终可用。云函数会自动重试等到周期完成。
+
+**推送窗口**：Web Push 的判定窗口从"提前量的 ±5 分钟"加宽为
+"提前量开启（-5 分钟早开）→ 开球时刻"，30 分钟一次的采集节拍不会漏掉提醒；
+无雨场次不推送、过期后静默关闭。前端轮询模式（`poll:` 订阅）不受影响。
 
 1. [tcb.cloud.tencent.com](https://tcb.cloud.tencent.com) 登录 → 选环境 → **云托管** → 新建服务
    `weather-helper`，上传仓库根目录（或用 CloudBase MCP `manageCloudRun(action="deploy")` 从本地直接部署，
@@ -336,7 +347,7 @@ docker run -p 8000:8000 -v wh_data:/data weather-helper
    | 配置 | 值 | 原因 |
    |---|---|---|
    | CPU / 内存 | 0.25 核 / 0.5G | 最低档够用（Mem 必须是 CPU 的 2 倍） |
-   | 实例数 | Min=1 / **Max=1** | 调度器在进程内，缩到 0 就停抓数据；Max>1 会多实例重复跑任务 |
+   | 实例数 | **Min=0** / **Max=1** | 采集由定时云函数唤醒，无流量即休眠省钱；Max>1 违反单写租约协议 |
    | 公网访问 | 开启 PUBLIC | PWA 安装与 Web Push 需要公网 HTTPS |
    | 监听端口 | 8000 | 镜像 CMD 读 `PORT`，默认 8000 |
 
@@ -346,11 +357,21 @@ docker run -p 8000:8000 -v wh_data:/data weather-helper
    |---|---|
    | `PORT` | `8000` |
    | `DATABASE_URL` | `sqlite:////data/weather.db` |
+   | `SCHEDULER_ENABLED` | `false`（采集改由 tick 驱动，避免双驱动重复写） |
+   | `FIRST_BOOT_INGEST_ENABLED` | `false`（冷启动不再无条件抓一轮，防止每次唤醒重复采集） |
+   | `TICK_WAIT_SECONDS` | `90`（tick 等待写租约的最长秒数） |
    | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | 沿用 `backend/.env` 里的值（不换密钥，已装用户的推送订阅继续有效） |
-   | `ADMIN_TOKEN` | `backend/.env` 里的值（后台看板令牌） |
+   | `ADMIN_TOKEN` | `backend/.env` 里的值（后台看板令牌，同时供云函数唤醒使用） |
+   | 持久化/备份变量 | 见 [PERSISTENCE_HTTP.md](docs/PERSISTENCE_HTTP.md)，迁移时已配置 |
 
-4. 首次启动自动导入 57 个球场并抓取全部数据源（约 1 分钟出数据）；
-   验证看 `GET /api/health` 的 `db` 字段。
+4. 定时唤醒云函数 `weather-helper-tick`（代码在 `cloudfunctions/weather-helper-tick/`，
+   零依赖 Node 18+）：定时触发器 cron `0 15,45 * * * * *`（每小时 :15/:45），
+   环境变量 `TICK_URL`（服务的 `/api/admin/tick` 地址）、`ADMIN_TOKEN`（同上）、
+   `TOTAL_TIMEOUT_MS`（默认 540000）。函数会重试穿过冷启动的 503 阶段，
+   再轮询 `GET /api/admin/tick` 直到周期完成，日志里能看到每轮的尝试与轮询次数。
+
+5. 首次部署会导入 57 个球场；验证看 `GET /api/health` 的 `db` 字段
+   （定时唤醒模式下，首次抓取发生在部署后的下一个 :15/:45）。
 
 球场来源有两路：LCSD 开放数据 feed + `backend/app/services/lcsd.py` 里的 `EXTRA_COURTS`
 手工补录名单（开放数据还没收录的新场/非康文署场，坐标经 OpenStreetMap 核实）。想再加场，

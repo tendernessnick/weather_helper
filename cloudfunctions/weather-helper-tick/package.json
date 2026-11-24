@@ -1,0 +1,6 @@
+{
+  "name": "weather-helper-tick",
+  "version": "1.0.0",
+  "description": "Timer-driven collection wake-up for the weather-helper CloudRun service",
+  "main": "index.js"
+}

@@ -125,6 +125,30 @@ def run_job_exclusive(job_id: str) -> None:
         lock.release()
 
 
+def note_external_run(job_id: str, started, duration_ms: int,
+                      error: str | None = None) -> None:
+    """Record a run driven outside the scheduler loop (the admin tick).
+
+    Keeps the /admin dashboard truthful when SCHEDULER_ENABLED=false and the
+    tick endpoint owns the cadence; also nudges next_run so the countdown
+    shown there stays meaningful between ticks.
+    """
+    entry = scheduler._status.setdefault(
+        job_id, {"runs": 0, "failures": 0, "last_start": None, "last_ok": None,
+                 "last_duration_ms": None, "last_error": None})
+    entry["last_start"] = started.isoformat(timespec="seconds")
+    entry["runs"] += 1
+    entry["last_duration_ms"] = duration_ms
+    if error is None:
+        entry["last_ok"] = started.isoformat(timespec="seconds")
+        entry["last_error"] = None
+    else:
+        entry["failures"] += 1
+        entry["last_error"] = error
+    scheduler._next[job_id] = time.monotonic() + dict(
+        (j[0], j[2]) for j in JOBS).get(job_id, 0)
+
+
 class SimpleScheduler:
     def __init__(self) -> None:
         self._stop = threading.Event()

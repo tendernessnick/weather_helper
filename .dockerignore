@@ -3,6 +3,7 @@
 .zcode
 .idea
 .vscode
+cloudfunctions
 
 # python
 backend/.venv

@@ -65,6 +65,11 @@ class Settings:
         "SCHEDULER_ENABLED", "true").lower() in {"true", "1", "yes"})
     first_boot_ingest_enabled: bool = field(default_factory=lambda: os.environ.get(
         "FIRST_BOOT_INGEST_ENABLED", "true").lower() in {"true", "1", "yes"})
+    # How long a tick cycle waits for the persistence writer lease before
+    # giving up (a cold container usually holds it within seconds of the
+    # request passing the cache fence).
+    tick_wait_seconds: int = field(default_factory=lambda: _env_int(
+        "TICK_WAIT_SECONDS", 90))
     database_url: str = field(default_factory=lambda: os.environ.get(
         "DATABASE_URL", "sqlite:///./weather.db"))
     # PostgreSQL tables live outside platform/public schemas. The migration

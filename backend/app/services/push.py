@@ -98,9 +98,25 @@ def _reminder_payload(court: Court, sub: PushSubscription,
     return {**variants["hans"], "url": f"/courts/{court.id}", "variants": variants}
 
 
+def notify_gate(sub, now: datetime) -> str:
+    """'wait' before the lead opens, 'expired' past play time, else 'due'.
+
+    Collection ticks are ~30 minutes apart, so the firing window spans from
+    hours_before (with a small early-open) all the way to play_at instead of
+    the narrow ±5-minute band a coarse tick could step over entirely. Dry
+    sessions are re-evaluated on later ticks (rain may develop) and closed
+    out silently once expired.
+    """
+    if now > sub.play_at + timedelta(minutes=10):
+        return "expired"
+    if now < sub.play_at - timedelta(hours=sub.hours_before) - timedelta(minutes=5):
+        return "wait"
+    return "due"
+
+
 def check_and_notify(db: Session) -> int:
-    """Fire due reminders. A subscription fires once, in a window ending at
-    play_at - hours_before; rain risk is evaluated for the play hour."""
+    """Fire due reminders once, at the first tick after the lead opens and
+    before play time; rain risk is evaluated for the play hour."""
     if not push_enabled():
         return 0
 
@@ -115,11 +131,14 @@ def check_and_notify(db: Session) -> int:
 
     sent = 0
     for sub in due:
-        # hours_before is a float column; datetime arithmetic needs a timedelta.
-        lead = timedelta(hours=sub.hours_before)
-        notify_from = sub.play_at - lead - timedelta(minutes=5)
-        notify_until = sub.play_at - lead + timedelta(minutes=5)
-        if not (notify_from <= now <= notify_until):
+        gate = notify_gate(sub, now)
+        if gate == "wait":
+            continue
+        if gate == "expired":
+            # play time passed without a push (dry or never judged): close the
+            # row so the due scan stays small instead of re-reading it forever.
+            sub.notified_at = now
+            db.commit()
             continue
 
         court = db.get(Court, sub.court_id)
@@ -129,10 +148,7 @@ def check_and_notify(db: Session) -> int:
         play_hour = floor_hour(sub.play_at)
         risky, pop = rain_risk(db, sub.court_id, play_hour)
         if risky is False:
-            if now >= notify_until:
-                # reminder window fully passed without rain risk; don't retry
-                sub.notified_at = now
-                db.commit()
+            # dry so far; a later tick may see risk develop before play time
             continue
 
         payload = _reminder_payload(court, sub, risky, pop)

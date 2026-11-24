@@ -60,6 +60,25 @@ def _source(key: str, last_at: datetime | None, interval_sec: int,
             "interval_sec": interval_sec, "status": state}
 
 
+@router.post("/admin/tick", dependencies=[Depends(require_admin)])
+def admin_tick():
+    """Run one staleness-gated collection cycle; used by the timer function.
+
+    The request itself stays fenced by the persistence middleware while a
+    cold container rebuilds its query cache (503 + Retry-After), so callers
+    simply retry until accepted.
+    """
+    from .. import tick
+    return tick.start_cycle()
+
+
+@router.get("/admin/tick", dependencies=[Depends(require_admin)])
+def admin_tick_status(db: Session = Depends(get_db)):
+    """Cycle liveness and per-job stamps for the timer function to poll."""
+    from .. import tick
+    return tick.cycle_state(db)
+
+
 @router.get("/admin/overview", dependencies=[Depends(require_admin)])
 def admin_overview(db: Session = Depends(get_db)):
     now = hk_now()
