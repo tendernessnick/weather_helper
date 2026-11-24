@@ -42,5 +42,11 @@
   },
   "pending": {
     "timer_function": "weather-helper-tick（cron 0 15,45 * * * * *）创建被『账户余额不足』阻断（资源点耗尽期间无法新建资源）。代码已就绪于 cloudfunctions/weather-helper-tick/。充值后重试 manageFunctions createFunction 即可；在此之前由 boot-hook 在每次访问时补抓。"
+  },
+  "scale_to_zero": {
+    "verified_at_hkt": "2026-11-24T11:33:00+08:00",
+    "method": "静默约 8 分钟后单次 GET /api/instance",
+    "cold_wake_latency_ms": 12070,
+    "note": "冷唤醒 12s 后 /api/instance 可用（不受缓存围栏限制）；业务 API 需再等约 80s 缓存重建"
   }
 }
