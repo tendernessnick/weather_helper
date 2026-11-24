@@ -334,6 +334,8 @@ docker run -p 8000:8000 -v wh_data:/data weather-helper
 **冷启动代价**：缩容到 0 后每次唤醒（含用户访问触发）都要先从 PostgreSQL 全量重建
 本地查询缓存（约 60 万行、2~4 分钟），期间业务 API 返回 503 + `Retry-After: 5`，
 `/api/health` 与 `/api/instance` 始终可用。云函数会自动重试等到周期完成。
+容器冷启动时也会自动跑一轮门控 tick（`TICK_ON_BOOT`，默认开）：任何唤醒
+（定时函数、用户访问、发布）都会补抓过期数据，新鲜任务被时间戳跳过。
 
 **推送窗口**：Web Push 的判定窗口从"提前量的 ±5 分钟"加宽为
 "提前量开启（-5 分钟早开）→ 开球时刻"，30 分钟一次的采集节拍不会漏掉提醒；
@@ -358,7 +360,7 @@ docker run -p 8000:8000 -v wh_data:/data weather-helper
    | `PORT` | `8000` |
    | `DATABASE_URL` | `sqlite:////data/weather.db` |
    | `SCHEDULER_ENABLED` | `false`（采集改由 tick 驱动，避免双驱动重复写） |
-   | `FIRST_BOOT_INGEST_ENABLED` | `false`（冷启动不再无条件抓一轮，防止每次唤醒重复采集） |
+   | `TICK_ON_BOOT` | 默认 `true`（冷启动自动跑一轮门控 tick，代替旧的首次全量抓取） |
    | `TICK_WAIT_SECONDS` | `90`（tick 等待写租约的最长秒数） |
    | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | 沿用 `backend/.env` 里的值（不换密钥，已装用户的推送订阅继续有效） |
    | `ADMIN_TOKEN` | `backend/.env` 里的值（后台看板令牌，同时供云函数唤醒使用） |

@@ -16,30 +16,21 @@ from .config import settings
 from .db import SessionLocal, configure_http_persistence, get_persistence, init_db
 from .diagnostics import db_state
 from .persistence_http import PersistenceUnavailable, detect_release_generation
-from .scheduler import run_job_exclusive, scheduler
+from .scheduler import scheduler
 from .services.lcsd import ensure_courts
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
-# Same set as before, by job id: routed through the scheduler's per-job locks
-# so these can't race the staggered first ticks on shared table writes.
-_FIRST_BOOT_JOBS = ("ingest_current", "ingest_rainfall", "ingest_nowcast",
-                    "ingest_open_meteo")
-
-
-def _first_boot_ingest() -> None:
-    """Kick off all sources once at startup so a fresh deploy has data immediately."""
-    for job_id in _FIRST_BOOT_JOBS:
-        try:
-            run_job_exclusive(job_id)
-        except Exception:
-            logger.exception("startup ingest %s failed", job_id)
-
-
 def _ingest_after_writer_ready(stop: threading.Event) -> None:
-    """A replacement container waits for the old database writer to leave."""
+    """A cold container runs one staleness-gated tick once it can write.
+
+    Any wake-up (timer function, user visit, rolling deploy) refreshes data
+    that has gone stale while the service slept; fresh jobs are skipped by
+    their kv stamps, so repeated boots do little work.
+    """
+    from . import tick
     while not stop.is_set():
         persistence = get_persistence()
         if persistence is None or persistence.can_write():
@@ -47,7 +38,7 @@ def _ingest_after_writer_ready(stop: threading.Event) -> None:
                 if persistence is not None:
                     with SessionLocal() as db:
                         ensure_courts(db)
-                _first_boot_ingest()
+                tick.start_cycle()
             except Exception:
                 logger.exception("initial database writer setup failed")
             return
@@ -67,9 +58,9 @@ async def lifespan(app: FastAPI):
     stop = threading.Event()
     if settings.scheduler_enabled:
         scheduler.start()
-    if settings.first_boot_ingest_enabled:
+    if settings.tick_on_boot:
         threading.Thread(target=_ingest_after_writer_ready, args=(stop,),
-                         name="first-boot-ingest", daemon=True).start()
+                         name="boot-tick", daemon=True).start()
     logger.info("startup complete")
     try:
         yield

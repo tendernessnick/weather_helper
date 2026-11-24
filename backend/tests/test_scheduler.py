@@ -99,17 +99,29 @@ def test_scheduled_failure_is_logged_and_next_tick_can_retry(monkeypatch):
     assert scheduler.status()["test"]["last_error"] is None
 
 
-def test_first_boot_uses_shared_exclusive_path_and_survives_one_source_failure(monkeypatch):
-    calls = []
+def test_boot_tick_starts_one_gated_cycle_when_writer_ready(monkeypatch):
+    from app import tick
+    started = []
 
-    def fake_run(job_id):
-        calls.append(job_id)
-        if len(calls) == 1:
-            raise RuntimeError("one source unavailable")
+    def fake_start():
+        started.append(True)
+        return {"accepted": True}
 
-    monkeypatch.setattr(main, "run_job_exclusive", fake_run)
-    main._first_boot_ingest()
-    assert calls == list(main._FIRST_BOOT_JOBS)
+    monkeypatch.setattr(tick, "start_cycle", fake_start)
+    stop = threading.Event()
+    main._ingest_after_writer_ready(stop)  # local mode: no lease to wait for
+    assert started == [True]
+
+
+def test_boot_tick_survives_cycle_failure(monkeypatch):
+    from app import tick
+
+    def boom():
+        raise RuntimeError("cycle failed")
+
+    monkeypatch.setattr(tick, "start_cycle", boom)
+    stop = threading.Event()
+    main._ingest_after_writer_ready(stop)  # must not raise
 
 
 def test_scheduler_start_is_idempotent_and_restart_clears_stop(monkeypatch):

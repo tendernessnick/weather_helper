@@ -65,6 +65,11 @@ class Settings:
         "SCHEDULER_ENABLED", "true").lower() in {"true", "1", "yes"})
     first_boot_ingest_enabled: bool = field(default_factory=lambda: os.environ.get(
         "FIRST_BOOT_INGEST_ENABLED", "true").lower() in {"true", "1", "yes"})
+    # A cold container starts one staleness-gated tick cycle once the writer
+    # lease is available, so any wake-up (timer function, user visit, deploy)
+    # also refreshes stale data. Supersedes the unconditional first-boot ingest.
+    tick_on_boot: bool = field(default_factory=lambda: os.environ.get(
+        "TICK_ON_BOOT", "true").lower() in {"true", "1", "yes"})
     # How long a tick cycle waits for the persistence writer lease before
     # giving up (a cold container usually holds it within seconds of the
     # request passing the cache fence).
