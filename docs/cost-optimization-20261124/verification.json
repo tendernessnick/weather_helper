@@ -43,6 +43,19 @@
   "pending": {
     "timer_function": "已解决：账户充值后创建成功（FunctionId lam-8yfsr4sv，触发器 tick-timer cron 0 15,45 * * * * *，Enable=1）。手动调用验证 ok:true / 10.1s / 30MB，staleness 门控精准（应跑全跑、应跳全跳）。"
   },
+  "scheduled_fire_1145": {
+    "request_source": "TRIGGER_TIMER",
+    "request_id": "acdf49e7-26f3-400a-864b-ef8a6c65639a",
+    "fired_at": "2026-11-24T11:45:05",
+    "cycle": 4,
+    "cycle_window": "11:45:06 - 11:46:20",
+    "function_duration_ms": 81206,
+    "mem_usage_mb": 32.0,
+    "result": "ok:true, attempts:1, polls:8",
+    "jobs_ran": ["ingest_nowcast(68s)", "ingest_rainfall", "ingest_current", "ingest_lightning", "push_check"],
+    "jobs_skipped_by_staleness": ["ingest_open_meteo(60min未到，12:04重试)", "purge", "climate_update", "database_backup"]
+  }
+}
   "scale_to_zero": {
     "verified_at_hkt": "2026-11-24T11:33:00+08:00",
     "method": "静默约 8 分钟后单次 GET /api/instance",
