@@ -1,0 +1,46 @@
+{
+  "verified_at_hkt": "2026-11-24T11:15:00+08:00",
+  "release": "weather-helper-015",
+  "release_generation": 15,
+  "incident_note": "013/014 卡在 not_bootstrapped：部署时重建 EnvParams 抄坏了 PERSISTENCE_API_KEY（网关 401 INVALID_CREDENTIALS）。已签发新 key（weather-helper-persistence-20261124，KeyId JKyKniu7SGiNuaUjOvLbqw）随 015 部署恢复。教训：改环境变量必须整段机生成，不手抄长密钥。",
+  "cold_start": {
+    "rollout_to_generation_15_sec": 181,
+    "cache_rebuild_sec": 76,
+    "cache_size_mb": 152,
+    "rows_total": 584062
+  },
+  "first_tick_cycle": {
+    "trigger": "boot-hook（TICK_ON_BOOT）",
+    "started_at": "2026-11-24T11:01:36",
+    "finished_at": "2026-11-24T11:05:01",
+    "duration_sec": 205,
+    "jobs": {
+      "ingest_nowcast": {"ms": 140225, "error": null},
+      "ingest_rainfall": {"ms": 535, "error": null},
+      "ingest_current": {"ms": 265, "error": null},
+      "ingest_lightning": {"ms": 661, "error": null},
+      "ingest_open_meteo": {"ms": 60350, "error": "ConnectTimeout: _ssl.c:994: The handshake operation timed out"},
+      "push_check": {"ms": 6, "error": null},
+      "purge": {"ms": 3, "error": null},
+      "climate_update": {"ms": 122, "error": null},
+      "database_backup": {"ms": 2410, "error": null}
+    },
+    "open_meteo_note": "一次 SSL 握手超时（上游/网络瞬时故障），戳照常记录，60 分钟间隔后下轮重试——与旧调度器失败语义一致"
+  },
+  "persistence_writes": {
+    "revision_before": 3745,
+    "revision_after": 3758,
+    "nowcast_rows_added": 57,
+    "kv_cache_rows_added": 9
+  },
+  "config_live": {
+    "MinNum": 0,
+    "MaxNum": 1,
+    "SCHEDULER_ENABLED": "false",
+    "TICK_ON_BOOT": "default true",
+    "TICK_WAIT_SECONDS": "90"
+  },
+  "pending": {
+    "timer_function": "weather-helper-tick（cron 0 15,45 * * * * *）创建被『账户余额不足』阻断（资源点耗尽期间无法新建资源）。代码已就绪于 cloudfunctions/weather-helper-tick/。充值后重试 manageFunctions createFunction 即可；在此之前由 boot-hook 在每次访问时补抓。"
+  }
+}
