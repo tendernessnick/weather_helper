@@ -66,6 +66,20 @@
     "root_cause": "Coordinator._run 每5秒自探活+租约心跳，进程活着就跑：容器几乎不睡（_state 更新203次/小时≈满速心跳），共享 PG 因心跳持续'有使用'",
     "counter_evidence": "外部静默约20分钟后容器确实能冷启动（首次请求 11.8s，随后 0.46s）——睡不着是应用循环问题，非平台问题",
     "resolution": "C+（2026-11-26）：活动窗口门控 + 写路径自愈 + ensure_writer + 节拍放宽到每小时 :15"
+  },
+  "cplus_rollout": {
+    "date_hkt": "2026-11-26",
+    "incident": "016 再次手抄坏 API key（卡 not_bootstrapped 约25分钟，业务 503）；签发新 key weather-helper-persistence-20261126（KeyId eblDbm2HQX28yz1bWijXhA），脚本机器生成 EnvParams 后 017 恢复（缓存重建 74s，全部数据完整）。为此新增 backend/scripts/build_envparams.py：EnvParams 只允许由脚本从 git-ignored 的 deploy_secrets.local 生成，禁止手抄。",
+    "release": "weather-helper-017",
+    "function": {"memory_mb": 128, "trigger": "tick-timer-hourly cron 0 15 * * * * *（每小时:15，旧 :15/:45 触发器已删）"},
+    "boot_cycle": {"window": "00:23:06-00:26:29", "duration_sec": 203, "errors": 0, "open_meteo_recovered": true},
+    "quiet_mode_evidence": {
+      "baseline": "_state n_tup_upd=51777 @ 00:31（周期结束后）",
+      "after_5min_silence": "_state n_tup_upd=51777 @ 00:36（零增长）",
+      "old_rate_for_comparison": "约15次/5分钟（每20秒心跳）",
+      "conclusion": "安静模式生效：窗口外协调器零网络，租约可过期，PG 计费窗口不再被心跳点亮"
+    },
+    "ensure_writer_evidence": "静默5分钟（租约必已过期）后手动 invoke：POST 一次即接受，周期2正常执行（push_check 到期重跑，其余8任务被时间戳正确跳过），函数 11.1s / 128MB / 45.6MB 峰值"
   }
 }
   "scale_to_zero": {

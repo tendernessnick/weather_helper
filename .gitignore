@@ -19,3 +19,4 @@ dev-dist/
 .vscode/
 frontend/tsconfig.tsbuildinfo
 .zcode/
+deploy_secrets.local
