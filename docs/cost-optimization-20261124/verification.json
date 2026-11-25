@@ -54,6 +54,18 @@
     "result": "ok:true, attempts:1, polls:8",
     "jobs_ran": ["ingest_nowcast(68s)", "ingest_rainfall", "ingest_current", "ingest_lightning", "push_check"],
     "jobs_skipped_by_staleness": ["ingest_open_meteo(60min未到，12:04重试)", "purge", "climate_update", "database_backup"]
+  },
+  "post_c_measurement": {
+    "measured_at_hkt": "2026-11-25T16:05:00+08:00",
+    "window": "上线后约28小时（11-24 11:46 起）",
+    "billing_cycle_total_points": 47050,
+    "module_breakdown": {"PostgreSQL": 32661, "EKS": 13731, "CLS": 459, "SCF": 196, "COS_HOSTING_other": 3},
+    "daily_rate_before": {"total": 4100, "pg": 3181, "eks_cpu": 330},
+    "daily_rate_after": {"total": 2800, "pg": 1950, "eks_cpu": 289},
+    "reduction": "仅 -31%，远低于预期",
+    "root_cause": "Coordinator._run 每5秒自探活+租约心跳，进程活着就跑：容器几乎不睡（_state 更新203次/小时≈满速心跳），共享 PG 因心跳持续'有使用'",
+    "counter_evidence": "外部静默约20分钟后容器确实能冷启动（首次请求 11.8s，随后 0.46s）——睡不着是应用循环问题，非平台问题",
+    "resolution": "C+（2026-11-26）：活动窗口门控 + 写路径自愈 + ensure_writer + 节拍放宽到每小时 :15"
   }
 }
   "scale_to_zero": {

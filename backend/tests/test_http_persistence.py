@@ -184,8 +184,11 @@ def test_boolean_and_primary_key_update_are_preserved(mirror):
 
 
 def test_readonly_standby_never_mutates_local_cache(mirror):
-    coordinator, _, _, sessions = mirror
+    coordinator, remote, _, sessions = mirror
     coordinator._leader = False
+    # Quiet-mode self-heal re-asks the authority before failing, so the
+    # standby must model a lease genuinely owned by another writer.
+    remote.owner = "another-writer"
     with sessions() as db:
         assert db.scalars(select(KvCache)).all() == []
         db.add(kv())

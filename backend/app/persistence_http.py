@@ -192,13 +192,15 @@ class Coordinator:
                  *, owner: str | None = None, lease_seconds: int = 90,
                  page_size: int = 2000, traffic_url: str = "",
                  release_generation: int | None = None,
-                 traffic_client: httpx.Client | None = None):
+                 traffic_client: httpx.Client | None = None,
+                 loop_interval: float = 5.0):
         self.remote = remote
         self.cache_path = Path(cache_path).resolve()
         self.metadata = metadata
         self.owner = owner or str(uuid.uuid4())
         self.lease_seconds = lease_seconds
         self.page_size = min(max(page_size, 1), 5000)
+        self._loop_interval = loop_interval
         self.release_generation = (detect_release_generation() if release_generation is None
                                    else release_generation)
         if type(self.release_generation) is not int or not 0 <= self.release_generation <= 2_147_483_647:
@@ -226,6 +228,14 @@ class Coordinator:
         self._leader = False
         self._lease_until = 0.0
         self._reason = "not_bootstrapped"
+        # Activity gating: the background loop only touches the network inside
+        # an open activity window (tick cycle, user write) or while the cache
+        # still needs recovery. Between windows the instance stays fully quiet
+        # so the container can scale to zero and shared PostgreSQL sees no
+        # usage at all — an expired lease is re-established on demand by
+        # ensure_writer()/the write path instead of by constant heartbeats.
+        self._active_until = 0.0
+        self._reacquire_lock = threading.Lock()
 
     def status(self) -> dict:
         with self._state_lock:
@@ -235,7 +245,8 @@ class Coordinator:
                     "release_generation": self.release_generation,
                     "traffic_generation": self._traffic_generation,
                     "traffic_confirmed": self._traffic_confirmed(),
-                    "authority_release_generation": self._authority_generation}
+                    "authority_release_generation": self._authority_generation,
+                    "active_window": time.monotonic() < self._active_until}
 
     def ensure_valid(self) -> None:
         if not self.valid or self.rebuilding:
@@ -283,6 +294,67 @@ class Coordinator:
         # Unconfigured local/dev deployments keep the original RPC protocol.
         return ({"generation": self.release_generation, "allow_takeover": True}
                 if self._traffic_url else {})
+
+    def notify_activity(self, seconds: float = 120) -> None:
+        """Open the active window; the loop keeps the lease alive while open."""
+        with self._state_lock:
+            until = time.monotonic() + seconds
+            if until > self._active_until:
+                self._active_until = until
+
+    def end_activity(self) -> None:
+        """Close the active window immediately (a finished tick cycle)."""
+        with self._state_lock:
+            self._active_until = 0.0
+
+    def _work_due(self) -> bool:
+        # Rebuilds and fenced caches always need loop work (lease renewal plus
+        # recovery retries); otherwise only an open activity window justifies
+        # network traffic from this process.
+        return (self.rebuilding or not self.valid
+                or time.monotonic() < self._active_until)
+
+    def ensure_writer(self, timeout_s: float) -> bool:
+        """Actively (re)acquire the write lease, waiting out in-flight recovery.
+
+        Quiet mode deliberately lets the lease lapse between activity
+        windows; tick cycles call this before running jobs so a cycle is
+        never rejected with "writer lease not available", and it also covers
+        a rolling hand-over where the previous release still holds the lease.
+        """
+        self.notify_activity(self.lease_seconds + timeout_s + 30)
+        deadline = time.monotonic() + timeout_s
+        while not self._stop.is_set():
+            if self.can_write():
+                return True
+            recovering = (self._recovery_thread is not None
+                          and self._recovery_thread.is_alive())
+            if not recovering:
+                try:
+                    self.try_acquire_writer()
+                except Exception:
+                    logger.warning("ensure_writer acquire failed; retrying")
+            if self.can_write():
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            self._stop.wait(2)
+        return self.can_write()
+
+    def _write_reacquire(self) -> None:
+        """A write on a quiet instance synchronously re-establishes the lease."""
+        if self._recovery_thread is not None and self._recovery_thread.is_alive():
+            return  # the running rebuild restores lease validity; don't race it
+        with self._reacquire_lock:
+            if self.can_write():
+                return
+            try:
+                self.try_acquire_writer()
+                if self.can_write():
+                    # Cover the rest of this write burst without re-asking.
+                    self.notify_activity(self.lease_seconds + 30)
+            except Exception:
+                logger.warning("write self-heal could not reacquire the lease")
 
     def invalidate(self, reason: str) -> None:
         with self._state_lock:
@@ -436,6 +508,8 @@ class Coordinator:
         if session.info.get("wh_write_lock"):
             return
         if not self.can_write():
+            self._write_reacquire()
+        if not self.can_write():
             raise PersistenceReadOnly("this instance does not hold the persistence write lease")
         self.write_lock.acquire()
         try:
@@ -553,13 +627,17 @@ class Coordinator:
 
     def _run(self) -> None:
         last_heartbeat = 0.0
-        while not self._stop.wait(5):
+        while not self._stop.wait(self._loop_interval):
             try:
+                if not self._work_due():
+                    # Quiet mode: no self-probe, no lease traffic. The lease
+                    # is allowed to lapse; writes and tick cycles re-acquire.
+                    continue
                 if not self._confirm_traffic():
                     continue
-                if self._leader and time.monotonic() - last_heartbeat < 20:
-                    continue
-                if self._leader:
+                if self._leader and time.monotonic() < self._lease_until:
+                    if time.monotonic() - last_heartbeat < 20:
+                        continue
                     requested_at = time.monotonic()
                     result = self.remote.heartbeat(self.owner, self.lease_seconds, **self._lease_fields())
                     self._record_lease(result, requested_at)
@@ -568,6 +646,7 @@ class Coordinator:
                     # authoritative commit and local commit. Its revision must
                     # not fence our own in-flight successful transaction.
                 else:
+                    # Not the leader, or the lease lapsed while quiet.
                     self.try_acquire_writer(traffic_checked=True)
                 if self._stop.is_set():
                     break

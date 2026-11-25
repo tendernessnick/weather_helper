@@ -1,7 +1,7 @@
 /**
  * weather-helper-tick — timer-driven collection wake-up.
  *
- * Fires at :15 and :45 every hour (CloudBase 7-field cron "0 15,45 * * * * *"),
+ * Fires once per hour at :15 (CloudBase 7-field cron "0 15 * * * * *"),
  * wakes the scaled-to-zero weather-helper CloudRun service and waits for one
  * collection cycle. A cold container rebuilds its SQLite query cache from
  * PostgreSQL first; while that runs every /api/* path replies 503, which is

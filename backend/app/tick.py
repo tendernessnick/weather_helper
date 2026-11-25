@@ -95,17 +95,16 @@ def _select_due(stamps: dict[str, dict]) -> list[str]:
 
 
 def _wait_for_writer(timeout_s: int) -> bool:
-    """The cycle only makes sense holding the persistence write lease."""
+    """The cycle only makes sense holding the persistence write lease.
+
+    Quiet mode may have let the lease lapse since the last cycle, so this
+    actively (re-)acquires it rather than merely polling can_write().
+    """
     from .db import get_persistence
     persistence = get_persistence()
     if persistence is None:
         return True
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
-        if persistence.can_write():
-            return True
-        time.sleep(2)
-    return persistence.can_write()
+    return persistence.ensure_writer(timeout_s)
 
 
 def _run_one(job_id: str) -> None:
@@ -132,7 +131,15 @@ def _execute_cycle() -> dict:
         _state["finished_at"] = None
         _state["last_error"] = None
     summary = {"cycle": cycle, "ran": [], "background": [], "skipped": []}
+    persistence = None
     try:
+        from .db import get_persistence
+        persistence = get_persistence()
+        if persistence is not None:
+            # Hold the lease (and the loop's network activity) for the whole
+            # cycle, long background jobs included; close the window as soon
+            # as the cycle ends so the container can go back to sleep.
+            persistence.notify_activity(1200)
         with SessionLocal() as db:
             stamps = _read_stamps(db)
         due = _select_due(stamps)
@@ -154,6 +161,8 @@ def _execute_cycle() -> dict:
             _state["last_error"] = f"{type(exc).__name__}: {exc}"[:300]
         summary["error"] = _state["last_error"]
     finally:
+        if persistence is not None:
+            persistence.end_activity()
         with _state_lock:
             _state["running"] = False
             _state["background_running"] = False

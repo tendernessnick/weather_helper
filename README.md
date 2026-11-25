@@ -322,11 +322,16 @@ docker run -p 8000:8000 -v wh_data:/data weather-helper
 
 
 2026-10 起从 Railway 迁到 CloudBase 云托管（CloudRun 容器型）。最初选容器常驻
-（Min=1）是因为采集依赖**进程内调度器**；2026-11-24 起改为**定时唤醒模式**：
-容器缩容到 0，云函数 `weather-helper-tick` 每小时 **:15 / :45** 定时 POST
+（Min=1）是因为采集依赖**进程内调度器**；2026-11-24 起改为**定时唤醒模式**，
+2026-11-26 起节拍放宽为**每小时一次（:15）**并增加**持久化安静模式**：
+容器缩容到 0，云函数 `weather-helper-tick` 每小时 **:15** 定时 POST
 `/api/admin/tick`（凭 `ADMIN_TOKEN`）唤醒容器跑一轮按过期门控的采集周期，
 跑完随流量归零自动休眠。采集节拍、任务清单与各任务间隔沿用原调度器定义，
 每任务的上次运行时间戳持久化在 `kv_cache`（`tick:last:*`），跨重启/冷启动有效。
+持久化协调器只在**活动窗口**（tick 周期进行中、用户写入突发）内发租约心跳；
+窗口外完全静默——不自探活、不续租，租约过期后由下一次写入或周期
+**按需同步重取**（写路径自愈 + `ensure_writer`），容器因此能真正休眠、
+共享 PostgreSQL 不再被心跳保持活跃。
 
 线上地址：`https://weather-helper-312215-10-1477032709.sh.run.tcloudbase.com`
 （CloudBase 控制台 → 云托管 → weather-helper；环境 `nick-cloudbase`，上海地域）
@@ -367,7 +372,7 @@ docker run -p 8000:8000 -v wh_data:/data weather-helper
    | 持久化/备份变量 | 见 [PERSISTENCE_HTTP.md](docs/PERSISTENCE_HTTP.md)，迁移时已配置 |
 
 4. 定时唤醒云函数 `weather-helper-tick`（代码在 `cloudfunctions/weather-helper-tick/`，
-   零依赖 Node 18+）：定时触发器 cron `0 15,45 * * * * *`（每小时 :15/:45），
+   零依赖 Node 18+）：定时触发器 cron `0 15 * * * * *`（每小时 :15 一次），
    环境变量 `TICK_URL`（服务的 `/api/admin/tick` 地址）、`ADMIN_TOKEN`（同上）、
    `TOTAL_TIMEOUT_MS`（默认 540000）。函数会重试穿过冷启动的 503 阶段，
    再轮询 `GET /api/admin/tick` 直到周期完成，日志里能看到每轮的尝试与轮询次数。
