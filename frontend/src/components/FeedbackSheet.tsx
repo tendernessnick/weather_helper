@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
 import { serverMsg, useLang } from '../i18n';
 import type { TKey } from '../i18n';
 import type { Court, FeedbackCategory } from '../types';
+import BottomDrawer from './BottomDrawer';
+import Icon from './Icon';
 
 const CATEGORIES: { key: FeedbackCategory; labelKey: TKey }[] = [
   { key: 'suggestion', labelKey: 'fb.cat.suggestion' },
@@ -11,9 +13,16 @@ const CATEGORIES: { key: FeedbackCategory; labelKey: TKey }[] = [
   { key: 'other', labelKey: 'fb.cat.other' },
 ];
 
-/** Bottom-sheet feedback form. Opened from the app footer (general) or from
- *  a court page (with the court pre-attached, category preset to data fix). */
-export default function FeedbackSheet({ court, presetCategory, onClose }: {
+/** Vaul-style bottom-drawer feedback form. Opened from the app footer (general)
+ *  or from a court page (with the court pre-attached, category preset to data fix).
+ *  Supports both controlled (`open={fbOpen}`) and conditional (`{fbOpen && <FeedbackSheet ... />}`) mounting. */
+export default function FeedbackSheet({
+  open = true,
+  court,
+  presetCategory,
+  onClose,
+}: {
+  open?: boolean;
   court?: Court | null;
   presetCategory?: FeedbackCategory;
   onClose: () => void;
@@ -24,6 +33,16 @@ export default function FeedbackSheet({ court, presetCategory, onClose }: {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setCategory(presetCategory ?? 'suggestion');
+      setMessage('');
+      setBusy(false);
+      setDone(false);
+      setError(null);
+    }
+  }, [open, presetCategory]);
 
   const tooShort = message.trim().length < 10;
 
@@ -51,78 +70,84 @@ export default function FeedbackSheet({ court, presetCategory, onClose }: {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-md rounded-t-[18px] bg-white p-4 shadow-xl sm:rounded-[18px]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {done ? (
-          <div className="py-6 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E8F8ED] text-[#1B7A3D]">
-              ✓
-            </div>
-            <p className="mt-3 text-[14px] font-semibold text-[#3C3C43]">{t('fb.done')}</p>
-            <button
-              onClick={onClose}
-              className="mt-4 w-full rounded-full bg-[#E9E9EB] px-4 py-2.5 text-[14px] font-semibold text-[#3C3C43] active:bg-[#D8D8DC]"
-            >
-              {t('fb.close')}
-            </button>
+    <BottomDrawer open={open} onClose={onClose} titleId="feedback-drawer-title">
+      {done ? (
+        <div className="py-4 text-center">
+          <h2 id="feedback-drawer-title" className="sr-only">{t('fb.title')}</h2>
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[var(--sem-go-border)] bg-[var(--sem-go-tint)] text-[var(--sem-go)]">
+            <Icon name="check" className="h-6 w-6" />
           </div>
-        ) : (
-          <>
-            <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-[#E9E9EB] sm:hidden" />
-            <h2 className="text-[16px] font-bold tracking-tight">{t('fb.title')}</h2>
-            <p className="mt-0.5 text-[12px] text-[#8E8E93]">{t('fb.subtitle')}</p>
-            {court && (
-              <p className="mt-1.5 rounded-[8px] bg-[#F2F2F7] px-2.5 py-1.5 text-[12px] text-[#3C3C43]">
-                {court.name_tc || court.name_en}
-              </p>
-            )}
+          <p className="mt-3 text-[14px] font-semibold text-[var(--ink-primary)]">{t('fb.done')}</p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-5 min-h-11 w-full rounded-[10px] border border-[var(--hairline-strong)] bg-[var(--paper-inset)] px-4 text-[14px] font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--paper-hover)]"
+          >
+            {t('fb.close')}
+          </button>
+        </div>
+      ) : (
+        <div>
+          <h2 id="feedback-drawer-title" className="pr-11 text-[17px] font-bold text-[var(--ink-primary)]">
+            {t('fb.title')}
+          </h2>
+          <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
+            {t('fb.subtitle')}
+          </p>
+          {court && (
+            <p className="mt-2.5 rounded-[10px] bg-[var(--paper-inset)] px-3 py-2 text-[12px] font-medium text-[var(--ink-primary)]">
+              {court.name_tc || court.name_en}
+            </p>
+          )}
 
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {CATEGORIES.map((c) => (
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {CATEGORIES.map((c) => {
+              const active = category === c.key;
+              return (
                 <button
                   key={c.key}
+                  type="button"
                   onClick={() => setCategory(c.key)}
-                  className={`rounded-[10px] px-2 py-2 text-[12.5px] font-medium transition-colors ${
-                    category === c.key
-                      ? 'bg-[#E5F1FB] text-[#0071E3] ring-1 ring-[#0071E3]/40'
-                      : 'bg-[#F2F2F7] text-[#3C3C43]'
+                  className={`min-h-11 rounded-[10px] border px-3 text-[13px] transition-colors ${
+                    active
+                      ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-tint)] font-semibold text-[var(--brand-primary)]'
+                      : 'border-[var(--hairline)] bg-[var(--paper-inset)] font-medium text-[var(--ink-secondary)] hover:bg-[var(--paper-hover)]'
                   }`}
                 >
                   {t(c.labelKey)}
                 </button>
-              ))}
-            </div>
+              );
+            })}
+          </div>
 
-            <textarea
-              value={message}
-              onChange={(e) => setMessage(e.target.value.slice(0, 1000))}
-              rows={4}
-              maxLength={1000}
-              placeholder={t('fb.placeholder')}
-              className="mt-3 w-full resize-none rounded-[10px] bg-[#F2F2F7] px-3 py-2.5 text-[14px] leading-relaxed outline-none focus:ring-2 focus:ring-[#0071E3]/40"
-            />
-            <p className="mt-1 text-right text-[11px] tabular-nums text-[#8E8E93]">
-              {t('fb.count', { n: message.length })}
+          <textarea
+            value={message}
+            onChange={(e) => setMessage(e.target.value.slice(0, 1000))}
+            rows={4}
+            maxLength={1000}
+            placeholder={t('fb.placeholder')}
+            className="mt-3 w-full resize-none rounded-[10px] border border-[var(--hairline-strong)] bg-[var(--paper-inset)] px-3 py-2.5 text-[14px] leading-relaxed text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
+          />
+          <p className="mt-1 text-right text-[12px] tabular-nums text-[var(--ink-secondary)]">
+            {t('fb.count', { n: message.length })}
+          </p>
+
+          {error && (
+            <p role="alert" className="mt-1.5 text-[12px] leading-relaxed text-[var(--sem-danger)]">
+              {error}
             </p>
+          )}
 
-            {error && <p className="mt-1 text-xs leading-relaxed text-rose-600">{error}</p>}
-
-            <button
-              onClick={submit}
-              disabled={busy || tooShort}
-              className="mt-2 w-full rounded-full bg-[#007AFF] px-4 py-3 text-[15px] font-semibold text-white shadow-[0_2px_8px_rgba(0,122,255,0.35)] active:bg-[#0062CC] disabled:bg-black/20 disabled:shadow-none"
-            >
-              {busy ? t('fb.sending') : t('fb.send')}
-            </button>
-          </>
-        )}
-      </div>
-    </div>
+          <button
+            type="button"
+            onClick={submit}
+            disabled={busy || tooShort}
+            className="mt-3 min-h-11 w-full rounded-[10px] bg-[var(--brand-primary)] px-4 text-[15px] font-semibold text-white transition-colors hover:bg-[var(--brand-primary-hover)] disabled:cursor-not-allowed disabled:bg-[var(--paper-inset)] disabled:text-[var(--ink-muted)]"
+          >
+            {busy ? t('fb.sending') : t('fb.send')}
+          </button>
+        </div>
+      )}
+    </BottomDrawer>
   );
 }

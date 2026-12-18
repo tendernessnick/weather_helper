@@ -1,9 +1,9 @@
 /** Lucide icon set + custom tennis ball, behind our stable name API.
  *  Usage: <Icon name="pin" className="w-4 h-4" /> */
 import type { ComponentType, SVGProps } from 'react';
-import { BarChart3, Bell, ChevronRight, Clock, CloudDrizzle, CloudLightning,
-         CloudRain, Droplets, Gauge, MapPin, Phone, Search, Sun, Timer,
-         TriangleAlert, Users, Zap } from 'lucide-react';
+import { BarChart3, Bell, Check, ChevronRight, Clock, CloudDrizzle, CloudLightning,
+         CloudRain, Copy, Droplets, Gauge, MapPin, Phone, Search, Sun, Timer,
+         TriangleAlert, Users, X, Zap } from 'lucide-react';
 
 type IconProps = { className?: string; strokeWidth?: number };
 
@@ -42,6 +42,9 @@ const ICONS: Record<string, ComponentType<IconProps>> = {
   people: Users,
   clockbolt: Timer,
   bolt: Zap,
+  x: X,
+  copy: Copy,
+  check: Check,
 };
 
 export type IconName = keyof typeof ICONS;

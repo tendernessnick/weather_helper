@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { Reminder } from '../types';
 import { useLang } from '../i18n';
+import Icon from './Icon';
 import { reminderCopy } from './reminder-copy';
 
 interface Toast extends Reminder {
@@ -68,42 +69,70 @@ export default function ReminderPoller() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed inset-x-4 bottom-4 z-50 space-y-2">
-      {toasts.map((tm) => (
-        <div
-          key={tm.id}
-          className={`ios-card border-l-4 p-3 shadow-lg ${
-            tm.risky || unknownRisk(tm)
-              ? 'border-amber-300 bg-amber-50/95'
-              : 'border-[#34C759]'
-          }`}
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div className="text-xs font-medium leading-relaxed">
-              {unknownRisk(tm) ? '◷ ' : tm.risky ? '🌧️ ' : '☀️ '}{t('remind.banner', { hhmm: tm.play_hhmm })}
-              <div className="mt-0.5 font-normal text-slate-600">{lang === 'en' ? tm.court_name_en ?? tm.court_name : lang === 'hant' ? tm.court_name_tc ?? tm.court_name : tm.court_name}</div>
-              <div className={tm.risky || unknownRisk(tm) ? 'text-amber-800' : 'text-emerald-800'}>
-                {unknownRisk(tm) ? copy.unknown : tm.risky
-                  ? tm.pop == null ? copy.radarRain : t('remind.riskyBody', { p: tm.pop })
-                  : copy.dry}
-              </div>
-            </div>
-            <button
-              onClick={() => setToasts((prev) => prev.filter((x) => x.id !== tm.id))}
-              className="shrink-0 rounded px-1 text-slate-400 hover:text-slate-600"
-              aria-label={t('remind.close')}
-            >
-              ✕
-            </button>
-          </div>
-          <a
-            href={`/courts/${tm.court_id}`}
-            className="mt-1.5 inline-block text-[11px] font-semibold text-sky-700 underline"
+    <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-lg space-y-2">
+      {toasts.map((tm) => {
+        const isUnknown = unknownRisk(tm);
+        const isCaution = tm.risky || isUnknown;
+        const statusIcon = isUnknown ? 'clock' : tm.risky ? 'rain' : 'sun';
+        const statusBody = isUnknown
+          ? copy.unknown
+          : tm.risky
+            ? tm.pop == null ? copy.radarRain : t('remind.riskyBody', { p: tm.pop })
+            : copy.dry;
+
+        return (
+          <div
+            key={tm.id}
+            className={`paper-card border-l-[3px] p-3.5 shadow-[0_8px_24px_rgba(22,26,23,0.12)] ${
+              isCaution
+                ? 'border-l-[var(--sem-caution)]'
+                : 'border-l-[var(--sem-go)]'
+            }`}
           >
-            {t('remind.view')}
-          </a>
-        </div>
-      ))}
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 text-[13px] font-semibold tabular-nums text-[var(--ink-primary)]">
+                  <Icon
+                    name={statusIcon}
+                    className={`h-4 w-4 shrink-0 ${
+                      isCaution ? 'text-[var(--sem-caution)]' : 'text-[var(--sem-go)]'
+                    }`}
+                  />
+                  <span>{t('remind.banner', { hhmm: tm.play_hhmm })}</span>
+                </div>
+                <div className="mt-1 text-[12px] text-[var(--ink-secondary)]">
+                  {lang === 'en'
+                    ? tm.court_name_en ?? tm.court_name
+                    : lang === 'hant'
+                      ? tm.court_name_tc ?? tm.court_name
+                      : tm.court_name}
+                </div>
+                <div
+                  className={`mt-0.5 text-[12px] font-medium tabular-nums ${
+                    isCaution ? 'text-[var(--sem-caution)]' : 'text-[var(--sem-go)]'
+                  }`}
+                >
+                  {statusBody}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setToasts((prev) => prev.filter((x) => x.id !== tm.id))}
+                className="-mr-1 -mt-1 flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[10px] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--paper-inset)] hover:text-[var(--ink-primary)]"
+                aria-label={t('remind.close')}
+              >
+                <Icon name="x" className="h-4 w-4" />
+              </button>
+            </div>
+            <a
+              href={`/courts/${tm.court_id}`}
+              className="mt-1.5 inline-flex min-h-11 items-center text-[12px] font-semibold text-[var(--brand-primary)] underline underline-offset-2"
+            >
+              {t('remind.view')}
+            </a>
+          </div>
+        );
+      })}
     </div>
   );
 }

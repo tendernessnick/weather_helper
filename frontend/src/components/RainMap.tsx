@@ -1,3 +1,5 @@
+/* Plan A ("Court Paper & Swiss Telemetry") — migrated from:
+ * diagram-design, light-paper, hallmark-design */
 import { useWeatherClock } from '../hooks/useWeatherClock';
 import { hkFormat, hkTimestamp } from '../utils/hkTime';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -21,7 +23,6 @@ interface ViewBox { x: number; y: number; w: number; h: number }
 
 const FULL_VIEW: ViewBox = { x: 0, y: 0, w: W, h: H };
 const MAX_ZOOM = 4; // furthest zoom-in (view.w >= W / MAX_ZOOM)
-
 
 // compass index → i18n key
 const DIR_KEYS: TKey[] = ['dir.N', 'dir.NE', 'dir.E', 'dir.SE', 'dir.S', 'dir.SW', 'dir.W', 'dir.NW'];
@@ -58,23 +59,34 @@ function kmBetween(lat1: number, lon1: number, lat2: number, lon2: number): numb
 }
 
 function cellColor(mm: number): string {
-  if (mm >= 5) return 'rgba(1,84,214,0.9)';
-  if (mm >= 2) return 'rgba(2,132,199,0.7)';
-  if (mm >= 0.5) return 'rgba(56,160,220,0.5)';
-  return 'rgba(120,190,235,0.32)';
+  if (mm >= 5) return 'rgba(29, 111, 165, 0.95)';
+  if (mm >= 2) return 'rgba(29, 111, 165, 0.72)';
+  if (mm >= 0.5) return 'rgba(56, 152, 214, 0.48)';
+  return 'rgba(110, 184, 232, 0.30)';
 }
 
 function Legend() {
   const { t, lang } = useLang();
   return (
-    <div className="pointer-events-none absolute bottom-1.5 left-2 flex items-center gap-2 text-[9px] text-white/60">
-      <span className="flex items-center gap-0.5"><span className="inline-block h-2 w-2 rounded-[2px] bg-[#34C759]" />{t('map.legendDry')}</span>
-      <span className="flex items-center gap-0.5"><span className="inline-block h-2 w-2 rounded-[2px] bg-[#FF5A5F]" />{t('map.legendWet')}</span>
-      <span className="flex items-center gap-0.5"><span className="inline-block h-2 w-2 rounded-[2px] bg-[#94A3B8]" />{lang === 'en' ? 'No data' : lang === 'hant' ? '暫缺' : '暂无'}</span>
-      <span className="flex items-center gap-0.5">
-        {[0.1, 0.5, 2, 5].map((mm) => (
-          <span key={mm} className="inline-block h-2 w-2.5 rounded-[2px]" style={{ background: cellColor(mm) }} />
-        ))}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--ink-secondary)]">
+      <span className="inline-flex items-center gap-1.5">
+        <span className="inline-block h-2.5 w-2.5 rounded-[2px] bg-[#22C55E]" />
+        {t('map.legendDry')}
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="inline-block h-2.5 w-2.5 rounded-[2px] bg-[#C2362B]" />
+        {t('map.legendWet')}
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="inline-block h-2.5 w-2.5 rounded-[2px] bg-[#94A3B8]" />
+        {lang === 'en' ? 'No data' : lang === 'hant' ? '暫缺' : '暂无'}
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-0.5 rounded-[4px] bg-[#0F2033] p-0.5">
+          {[0.1, 0.5, 2, 5].map((mm) => (
+            <span key={mm} className="inline-block h-2 w-2.5 rounded-[1px]" style={{ background: cellColor(mm) }} />
+          ))}
+        </span>
         {t('map.legendRain')}
       </span>
     </div>
@@ -102,33 +114,62 @@ function MapSvg({ step, courts, me, view = FULL_VIEW }:
       {step?.cells.map(([lat, lon, mm]) => {
         const [x, y] = project(lat, lon);
         if (x < -CELL_W || x > W + CELL_W || y < -CELL_H || y > H + CELL_H) return null;
-        return <rect key={`${lat},${lon}`} x={x - CELL_W / 2} y={y - CELL_H / 2}
-                     width={CELL_W} height={CELL_H} fill={cellColor(mm)} />;
+        return (
+          <rect
+            key={`${lat},${lon}`}
+            x={x - CELL_W / 2}
+            y={y - CELL_H / 2}
+            width={CELL_W}
+            height={CELL_H}
+            fill={cellColor(mm)}
+          />
+        );
       })}
-      {/* place-name anchors under the data dots */}
+      {/* place-name anchors under the data dots (micro SVG label exemption) */}
       {DISTRICT_LABELS.map((d) => {
         const [x, y] = project(d.lat, d.lon);
-        return <text key={d.name} x={x} y={y} textAnchor="middle" fontSize={6.5 * k}
-                     fill="rgba(255,255,255,0.38)" style={{ pointerEvents: 'none' }}>{d.name}</text>;
+        return (
+          <text
+            key={d.name}
+            x={x}
+            y={y}
+            textAnchor="middle"
+            fontSize={6.5 * k}
+            fill="rgba(255,255,255,0.42)"
+            style={{ pointerEvents: 'none' }}
+          >
+            {d.name}
+          </text>
+        );
       })}
-      {/* courts */}
+      {/* courts — preserve fill="#94A3B8" on unknown dots */}
       {courts.map((c) => {
         const [x, y] = project(c.lat, c.lon);
         if (x < 0 || x > W || y < 0 || y > H) return null;
         const issue = c.nowcast ? hkTimestamp(c.nowcast.fetched_at) : Number.NaN;
         const known = Number.isFinite(issue) && now >= issue && now - issue <= 25 * 60_000;
         const wet = known ? c.nowcast?.rain : undefined;
-        return <circle key={c.id} cx={x} cy={y} r={2.2 * k}
-                       data-court-id={c.id} fill={wet === undefined ? '#94A3B8' : wet ? '#FF5A5F' : '#34C759'} fillOpacity="0.9"
-                       stroke="#fff" strokeWidth={0.6 * k} />;
+        return (
+          <circle
+            key={c.id}
+            cx={x}
+            cy={y}
+            r={2.2 * k}
+            data-court-id={c.id}
+            fill={wet === undefined ? '#94A3B8' : wet ? '#C2362B' : '#22C55E'}
+            fillOpacity="0.95"
+            stroke="#FFFFFF"
+            strokeWidth={0.6 * k}
+          />
+        );
       })}
       {/* user */}
       {me && (() => {
         const [x, y] = project(me.lat, me.lon);
         return (
           <g>
-            <circle cx={x} cy={y} r={4 * k} fill="none" stroke="#FFD60A" strokeWidth={1.2 * k} />
-            <circle cx={x} cy={y} r={1.6 * k} fill="#FFD60A" />
+            <circle cx={x} cy={y} r={4 * k} fill="none" stroke="#D8F338" strokeWidth={1.2 * k} />
+            <circle cx={x} cy={y} r={1.6 * k} fill="#D8F338" />
           </g>
         );
       })()}
@@ -222,17 +263,26 @@ function ZoomableMap({ step, courts, me }:
   const zoomed = view.w < W - 0.5;
 
   return (
-    <div ref={hostRef} className="relative h-full w-full select-none" style={{ touchAction: 'none' }}
-         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
-         onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-         onDoubleClick={(e) => zoomAt(e.clientX, e.clientY, 0.5)}>
+    <div
+      ref={hostRef}
+      className="relative h-full w-full select-none"
+      style={{ touchAction: 'none' }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onDoubleClick={(e) => zoomAt(e.clientX, e.clientY, 0.5)}
+    >
       <MapSvg step={step} courts={courts} me={me} view={view} />
-      <span className="pointer-events-none absolute left-2 top-1.5 text-[9px] text-white/45">
+      <span className="pointer-events-none absolute left-2 top-2 rounded-[6px] bg-[#0F2033]/80 px-2 py-0.5 text-[12px] text-white/85">
         {t('map.hint')}
       </span>
       {zoomed && (
-        <button onClick={() => setView(FULL_VIEW)}
-                className="absolute right-1.5 top-1.5 rounded-full bg-white/15 px-2 py-0.5 text-[9px] font-semibold text-white/80 active:opacity-80">
+        <button
+          type="button"
+          onClick={() => setView(FULL_VIEW)}
+          className="absolute right-2 top-2 min-h-11 rounded-[10px] border border-white/25 bg-[#0F2033]/90 px-3 text-[12px] font-semibold text-white transition-opacity active:opacity-80"
+        >
           {t('map.reset')}
         </button>
       )}
@@ -305,88 +355,134 @@ export default function RainMap() {
   const fresh = map && Number.isFinite(hkTimestamp(map.fetched_at)) && now >= hkTimestamp(map.fetched_at) && now - hkTimestamp(map.fetched_at) <= 25 * 60_000;
   const updatedLabel = updatedAgo !== null ? t('map.updated', { n: updatedAgo }) : loaded ? '—' : t('common.loading');
 
+  /* Never add aria-pressed to RainMap buttons — Best.tsx relies on main button[aria-pressed] for hour chips only. */
   const stepChips = (map?.steps ?? []).map((_, i) => (
-    <button key={i} onClick={() => setStepIdx(i)}
-            className={`min-h-11 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-              i === stepIdx ? 'bg-[#007AFF] text-white' : 'bg-[#F2F2F7] text-[#3C3C43]'
-            }`}>
+    <button
+      key={i}
+      type="button"
+      onClick={() => setStepIdx(i)}
+      className={`min-h-11 rounded-[10px] border px-3 py-1.5 text-[12px] font-semibold tabular-nums transition-colors ${
+        i === stepIdx
+          ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white'
+          : 'border-[var(--hairline)] bg-[var(--paper-inset)] text-[var(--ink-primary)] hover:bg-[var(--paper-hover)]'
+      }`}
+    >
       {hkFormat(map!.steps[i].ending)} HKT
     </button>
   ));
 
   const nearestNote = fresh && me && nearest && (
-    <p className="rounded-[10px] bg-[#F2F2F7] p-2 text-[11px] font-medium leading-relaxed text-[#3C3C43]">
-      💡 {t('map.nearest', { dir: t(compassKeyOf(me.lat, me.lon, nearest.lat, nearest.lon)), km: nearest.km.toFixed(0) })}
-      {nearest.km < 8 ? t('map.near') : nearest.km < 20 ? t('map.mid') : t('map.far')}
+    <p className="mt-2.5 flex items-start gap-2 rounded-[10px] bg-[var(--paper-inset)] p-2.5 text-[12px] font-medium leading-relaxed text-[var(--ink-primary)]">
+      <Icon name="pin" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-primary)]" />
+      <span>
+        {t('map.nearest', { dir: t(compassKeyOf(me.lat, me.lon, nearest.lat, nearest.lon)), km: nearest.km.toFixed(0) })}
+        {nearest.km < 8 ? t('map.near') : nearest.km < 20 ? t('map.mid') : t('map.far')}
+      </span>
     </p>
   );
 
   return (
-    <section className="ios-card mx-4 mt-3 p-4">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-[15px] font-bold tracking-tight">{t('map.title')}</h2>
-        <span className="text-[10px] text-[#8E8E93]">{updatedLabel}</span>
+    <section className="paper-card mx-4 mt-3 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-[15px] font-bold text-[var(--ink-primary)]">{t('map.title')}</h2>
+        <span className="text-[12px] tabular-nums text-[var(--ink-secondary)]">{updatedLabel}</span>
       </div>
-      <p className="mt-0.5 text-[11px] text-[#6D6D72]">{t('map.subtitle')}</p>
+      <p className="mt-0.5 text-[12px] text-[var(--ink-secondary)]">{t('map.subtitle')}</p>
 
-      {loaded && !fresh && <p role="status" className="mt-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">{lang === 'en' ? 'Rain map unavailable or out of date. Do not use it as a live picture.' : lang === 'hant' ? '雨圖缺失或已過期，不能用來判斷即時雨勢。' : '雨图缺失或已过期，不能用来判断即时雨势。'}</p>}
+      {loaded && !fresh && (
+        <p
+          role="status"
+          className="mt-2.5 rounded-[10px] border border-[var(--sem-caution-border)] bg-[var(--sem-caution-tint)] p-3 text-[12px] font-medium text-[var(--sem-caution-ink)]"
+        >
+          {lang === 'en'
+            ? 'Rain map unavailable or out of date. Do not use it as a live picture.'
+            : lang === 'hant'
+              ? '雨圖缺失或已過期，不能用來判斷即時雨勢。'
+              : '雨图缺失或已过期，不能用来判断即时雨势。'}
+        </p>
+      )}
+
       {step && (
-        <button type="button" onClick={() => setFull(true)} aria-label={t('map.openAria')}
-                className="relative mt-2 block w-full cursor-pointer overflow-hidden rounded-[12px] bg-[#0F2033] text-left active:opacity-90"
-                style={{ height: H }}>
+        <button
+          type="button"
+          onClick={() => setFull(true)}
+          aria-label={t('map.openAria')}
+          className="relative mt-2.5 block w-full cursor-pointer overflow-hidden rounded-[10px] border border-[var(--hairline)] bg-[#0F2033] text-left transition-opacity active:opacity-90"
+          style={{ height: H }}
+        >
           <MapSvg step={step} courts={courts} me={me} />
-          <Legend />
-          <span className="absolute right-1.5 top-1.5 rounded-full bg-white/15 px-2 py-0.5 text-[9px] font-semibold text-white/80">
+          <span className="absolute right-2 top-2 rounded-[6px] border border-white/20 bg-[#0F2033]/85 px-2.5 py-1 text-[12px] font-semibold text-white">
             {t('map.fullBadge')}
           </span>
         </button>
       )}
 
+      {/* Legend strip placed outside the SVG canvas so labels stay >=12px and never collide */}
+      <div className="mt-2.5">
+        <Legend />
+      </div>
+
       {/* step switcher + locate */}
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {stepChips}
-        <button onClick={locate} disabled={locating}
-                className="ml-auto flex items-center gap-1 rounded-full bg-[#F2F2F7] px-2.5 py-1 text-[11px] font-semibold text-[#007AFF]">
-          <Icon name="pin" className="h-3 w-3" />
+        <button
+          type="button"
+          onClick={locate}
+          disabled={locating}
+          className="ml-auto flex min-h-11 items-center gap-1.5 rounded-[10px] border border-[var(--hairline-strong)] bg-[var(--paper-card)] px-3 py-1.5 text-[12px] font-semibold text-[var(--brand-primary)] transition-colors hover:bg-[var(--paper-inset)] disabled:opacity-60"
+        >
+          <Icon name="pin" className="h-3.5 w-3.5" />
           {locating ? t('map.locating') : me ? t('map.located') : t('map.locate')}
         </button>
       </div>
 
       {nearestNote}
 
-      <p className="mt-1.5 whitespace-pre-line text-[12.5px] leading-relaxed text-slate-600">
+      <p className="mt-2 whitespace-pre-line text-[12px] leading-relaxed text-[var(--ink-secondary)]">
         {hintLines(t('map.footnote'))}
       </p>
 
       {/* full-screen sheet */}
       {full && step && (
-        <div className="sheet-up fixed inset-0 z-50 flex flex-col bg-[#F2F2F7]">
-          <div className="flex items-center justify-between px-4 pb-2 pt-4">
+        <div className="sheet-up fixed inset-0 z-50 flex flex-col bg-[var(--paper-bg)]">
+          <div className="flex items-center justify-between border-b border-[var(--hairline)] bg-[var(--paper-card)] px-4 pb-2.5 pt-3.5">
             <div>
-              <h2 className="text-[17px] font-bold tracking-tight">{t('map.title')}</h2>
-              <p className="text-[10px] text-[#8E8E93]">{updatedLabel}</p>
+              <h2 className="text-[17px] font-bold text-[var(--ink-primary)]">{t('map.title')}</h2>
+              <p className="text-[12px] tabular-nums text-[var(--ink-secondary)]">{updatedLabel}</p>
             </div>
-            <button onClick={() => setFull(false)} aria-label={t('map.closeAria')}
-                    className="rounded-full bg-white px-3 py-1.5 text-[13px] font-semibold text-[#007AFF] shadow-sm active:opacity-80">
+            <button
+              type="button"
+              onClick={() => setFull(false)}
+              aria-label={t('map.closeAria')}
+              className="min-h-11 rounded-[10px] border border-[var(--hairline-strong)] bg-[var(--paper-card)] px-3.5 text-[13px] font-semibold text-[var(--brand-primary)] transition-colors hover:bg-[var(--paper-inset)]"
+            >
               {t('map.close')}
             </button>
           </div>
-          <div className="min-h-0 flex-1 px-3">
-            <div className="relative h-full overflow-hidden rounded-[16px] bg-[#0F2033]">
+          <div className="min-h-0 flex-1 px-3 pt-3">
+            <div className="relative h-full overflow-hidden rounded-[12px] border border-[var(--hairline)] bg-[#0F2033]">
               <ZoomableMap step={step} courts={courts} me={me} />
-              <Legend />
             </div>
           </div>
-          <div className="space-y-2 px-4 pb-6 pt-3">
-            {stepChips}
+          <div className="space-y-2.5 px-4 pb-6 pt-3">
+            <Legend />
+            <div className="flex flex-wrap items-center gap-1.5">
+              {stepChips}
+            </div>
             {nearestNote}
-            <div className="flex items-center gap-2">
-              <button onClick={locate} disabled={locating}
-                      className="flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-[#007AFF] shadow-sm">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={locate}
+                disabled={locating}
+                className="flex min-h-11 items-center gap-1.5 rounded-[10px] border border-[var(--hairline-strong)] bg-[var(--paper-card)] px-3.5 text-[12px] font-semibold text-[var(--brand-primary)] transition-colors hover:bg-[var(--paper-inset)] disabled:opacity-60"
+              >
                 <Icon name="pin" className="h-3.5 w-3.5" />
                 {locating ? t('map.locating') : me ? t('map.located') : t('map.locate')}
               </button>
-              <p className="min-w-0 flex-1 whitespace-pre-line text-[11px] leading-snug text-slate-600">{hintLines(t('map.footnote'))}</p>
+              <p className="min-w-0 flex-1 whitespace-pre-line text-[12px] leading-snug text-[var(--ink-secondary)]">
+                {hintLines(t('map.footnote'))}
+              </p>
             </div>
           </div>
         </div>

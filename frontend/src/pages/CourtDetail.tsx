@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
 import type {
   CalibrationInfo, Court, CourtScores, LightningInfo,
@@ -21,6 +21,15 @@ import type { TKey } from '../i18n';
 import { detailCopy } from '../detail-copy';
 import { hkFormat } from '../utils/hkTime';
 
+/**
+ * Court detail inverted-pyramid view
+ * (Plan A: light-paper, diagram-design, editorial-type-trio, hallmark-design):
+ * 1. Compact Venue Header + Collapsible Metadata Bar (<details>)
+ * 2. Active Warnings & Safety Alerts (warnings, lightning, heat comfort, microclimate)
+ * 3. PlayPlanner + NowcastStrip on the first screen
+ * 4. ReportSheet + HourlyBars + Calibration + Persistence + ScoreCard + CheckIn + SubscribeBox
+ */
+
 /** Heat advisory when any of the next 6 hours is poor/severe comfort. */
 function ComfortBanner({ weather }: { weather: WeatherResponse }) {
   const { t } = useLang();
@@ -31,15 +40,22 @@ function ComfortBanner({ weather }: { weather: WeatherResponse }) {
   const hh = hkFormat(worst.hour, { hour: '2-digit', hourCycle: 'h23' });
   const severe = worst.comfort.level === 'severe';
   return (
-    <div className="ios-card mx-4 mt-3 flex gap-3 p-3.5">
-      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white ${severe ? 'bg-[#FF3B30]' : 'bg-[#FF6B00]'}`}>
-        <Icon name="sun" className="h-5 w-5" />
-      </span>
-      <div>
-        <p className={`text-[12px] font-bold ${severe ? 'text-[#B3261E]' : 'text-[#8A4B00]'}`}>
+    <div
+      className={`paper-card mx-4 mt-3 flex items-start gap-2.5 border-l-[3px] p-3.5 ${
+        severe
+          ? 'border-l-[var(--sem-danger)] bg-[var(--sem-danger-tint)]'
+          : 'border-l-[var(--sem-caution)] bg-[var(--sem-caution-tint)]'
+      }`}
+    >
+      <Icon
+        name="sun"
+        className={`mt-0.5 h-5 w-5 shrink-0 ${severe ? 'text-[var(--sem-danger)]' : 'text-[var(--sem-caution)]'}`}
+      />
+      <div className="min-w-0">
+        <p className={`text-[13px] font-bold tabular-nums ${severe ? 'text-[var(--sem-danger-ink)]' : 'text-[var(--sem-caution-ink)]'}`}>
           {severe ? t('comfort.heatSevere') : t('comfort.heatPoor')} {t('comfort.heatPeak', { hh })}
         </p>
-        <p className="mt-0.5 text-[11px] leading-relaxed text-[#8A6100]/90">
+        <p className="mt-1 text-[12px] leading-relaxed tabular-nums text-[var(--ink-primary)]">
           {comfortNote(t, worst.comfort.level, worst.apparent_temp, worst.wind_kmh)}。{t('comfort.heatAdvice')}
         </p>
       </div>
@@ -48,18 +64,16 @@ function ComfortBanner({ weather }: { weather: WeatherResponse }) {
 }
 
 /** Lightning warning when the past hour saw cloud-to-ground flashes in the
- *  court's region. Safety-first: red, before any rain advice. */
+ *  court's region. Safety-first: danger red, before play advice. */
 function LightningBanner({ lightning }: { lightning: LightningInfo }) {
   const { t } = useLang();
   if (lightning.cg_count <= 0) return null;
   return (
-    <div className="ios-card mx-4 mt-3 flex gap-3 p-3.5">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#FF3B30] text-white">
-        <Icon name="bolt" className="h-5 w-5" />
-      </span>
-      <div>
-        <p className="text-[12px] font-bold text-[#B3261E]">{t('lightning.title')}</p>
-        <p className="mt-0.5 text-[11px] leading-relaxed text-[#B3261E]/90">
+    <div className="paper-card mx-4 mt-3 flex items-start gap-2.5 border-l-[3px] border-l-[var(--sem-danger)] bg-[var(--sem-danger-tint)] p-3.5">
+      <Icon name="bolt" className="mt-0.5 h-5 w-5 shrink-0 text-[var(--sem-danger)]" />
+      <div className="min-w-0">
+        <p className="text-[13px] font-bold text-[var(--sem-danger-ink)]">{t('lightning.title')}</p>
+        <p className="mt-1 text-[12px] leading-relaxed tabular-nums text-[var(--ink-primary)]">
           {t('lightning.body', {
             region: t(`lightning.r.${lightning.region}` as TKey),
             n: lightning.cg_count,
@@ -125,20 +139,35 @@ export default function CourtDetail() {
 
   if (notFound) {
     return (
-      <div className="p-8 text-center text-sm text-slate-500">
-        {t('detail.notFound')}<a href="/courts" className="text-[#007AFF] underline">{t('detail.backList')}</a>
+      <div className="paper-card mx-4 mt-4 p-6 text-center text-[14px] text-[var(--ink-secondary)]">
+        {t('detail.notFound')}
+        <Link to="/courts" className="font-semibold text-[var(--brand-primary)] underline underline-offset-2">
+          {t('detail.backList')}
+        </Link>
       </div>
     );
   }
   if (error && (!court || court.id !== id || !weather)) {
-    return <div role="alert" className="mx-4 mt-4 rounded-2xl bg-white p-6 text-center">
-      <h1 className="text-lg font-bold text-slate-900">{detailCopy(lang, 'detailFailed')}</h1>
-      <p className="mt-2 break-words text-[13px] text-slate-600">{error}</p>
-      <button type="button" onClick={() => setReload((value) => value + 1)} className="mt-4 min-h-11 rounded-xl bg-[#007AFF] px-5 text-sm font-semibold text-white">{detailCopy(lang, 'retry')}</button>
-    </div>;
+    return (
+      <div role="alert" className="paper-card mx-4 mt-4 border-l-[3px] border-l-[var(--sem-danger)] p-6 text-center">
+        <h1 className="text-[18px] font-bold text-[var(--ink-primary)]">{detailCopy(lang, 'detailFailed')}</h1>
+        <p className="mt-2 break-words text-[13px] text-[var(--ink-secondary)]">{error}</p>
+        <button
+          type="button"
+          onClick={() => setReload((value) => value + 1)}
+          className="mt-4 min-h-11 rounded-[10px] bg-[var(--brand-primary)] px-5 text-[14px] font-semibold text-white transition-colors hover:bg-[var(--brand-primary-hover)]"
+        >
+          {detailCopy(lang, 'retry')}
+        </button>
+      </div>
+    );
   }
   if (!court || court.id !== id || !weather) {
-    return <div className="p-8 text-center text-sm text-[#8E8E93]">{t('common.loading')}</div>;
+    return (
+      <div role="status" className="p-8 text-center text-[14px] text-[var(--ink-secondary)]">
+        {t('common.loading')}
+      </div>
+    );
   }
 
   const temp = weather.current?.temperature?.data
@@ -146,68 +175,102 @@ export default function CourtDetail() {
   const humidity = weather.current?.humidity?.data?.[0]?.value;
   const uv = weather.current?.uvindex?.data?.[0]?.value;
   const microclimate = calibration?.divergence?.microclimate;
+  const district = districtName(court.district_tc, court.district_en, lang);
 
   return (
     <div>
-      <section className="ios-card mx-4 mt-4 p-4">
-        <div className="flex items-start justify-between gap-2">
-          <h1 className="min-w-0 text-[21px] font-bold tracking-tight">{courtName(court, lang)}</h1>
-          <FavoriteButton courtId={court.id} />
+      {/* 1. Compact Venue Header + Collapsible Metadata Bar */}
+      <section className="paper-card mx-4 mt-4 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link
+            to="/courts"
+            className="inline-flex min-h-11 items-center gap-1 rounded-[10px] px-1.5 text-[13px] font-semibold text-[var(--brand-primary)] transition-colors hover:bg-[var(--brand-primary-tint)]"
+          >
+            ← {t('detail.backList')}
+          </Link>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={refreshing}
+              onClick={() => setReload((value) => value + 1)}
+              className="min-h-11 rounded-[10px] border border-[var(--hairline-strong)] bg-[var(--paper-card)] px-3 text-[12px] font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--paper-inset)] disabled:opacity-60"
+            >
+              {detailCopy(lang, refreshing ? 'refreshing' : 'refresh')}
+            </button>
+            <FavoriteButton courtId={court.id} />
+          </div>
         </div>
-        <p className="mt-0.5 text-[12px] text-[#8E8E93]">
+
+        <h1 className="display-tight mt-2 min-w-0 text-[22px] font-bold leading-snug tracking-normal text-[var(--ink-primary)] sm:text-[25px]">
+          {courtName(court, lang)}
+        </h1>
+        <p className="mt-0.5 text-[12px] text-[var(--ink-secondary)]">
           {lang === 'en' ? `${court.name_tc} · ${court.name_sc}` : `${court.name_tc} · ${court.name_en}`}
         </p>
-        <div className="mt-3 space-y-1.5 text-[12px] text-[#3C3C43]/90">
-          <p className="flex items-start gap-1.5">
-            <Icon name="pin" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8E8E93]" />
-            <span>
-              {districtName(court.district_tc, court.district_en, lang)} · {lang === 'en' ? (court.address_en || court.address_tc) : (court.address_tc || court.address_en)}
-            </span>
-          </p>
-          <p className="flex items-start gap-1.5">
-            <Icon name="ball" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8E8E93]" />
-            <span>{court.court_no || '—'}</span>
-          </p>
-          <p className="flex items-start gap-1.5">
-            <Icon name="clock" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8E8E93]" />
-            <span>{court.opening_hours || '—'}</span>
-          </p>
-          {court.phone && (
-            <p className="flex items-center gap-1.5">
-              <Icon name="phone" className="h-3.5 w-3.5 shrink-0 text-[#8E8E93]" />
-              <span>{court.phone}</span>
-            </p>
-          )}
-        </div>
+
         {(temp !== undefined || humidity !== undefined) && (
-          <p className="mt-3 border-t border-black/5 pt-2.5 text-[12px] text-[#6D6D72]">
+          <p className="mt-2 text-[12px] font-medium tabular-nums text-[var(--ink-secondary)]">
             {t('detail.now', { t: temp ?? '—', h: humidity ?? '—' })}
             {uv != null && ` · UV ${uv}`}
           </p>
         )}
-        <button
-          onClick={() => setFbOpen(true)}
-          className="mt-2.5 border-t border-black/5 pt-2 text-left text-[12px] font-medium text-[#007AFF] active:opacity-60"
-        >
-          {t('fb.entryCourt')}
-        </button>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-black/5 pt-3">
-          <a href="/courts" className="text-[12px] font-medium text-[#007AFF]">← {t('detail.backList')}</a>
-          <button type="button" disabled={refreshing} onClick={() => setReload((value) => value + 1)} className="min-h-11 rounded-xl bg-slate-100 px-3 text-[12px] font-semibold text-slate-700 disabled:opacity-60">
-            {detailCopy(lang, refreshing ? 'refreshing' : 'refresh')}
-          </button>
-        </div>
-      </section>
-      {error && <p role="alert" className="mx-4 mt-3 rounded-xl bg-amber-50 p-3 text-[13px] text-amber-900">{detailCopy(lang, 'refreshFailed')}</p>}
 
+        <details className="group mt-2.5 border-t border-[var(--hairline)] pt-1">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-[8px] px-1 text-[12px] tabular-nums text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)] [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0 leading-relaxed">
+              {district} · {court.court_no || '—'} · {court.opening_hours || '—'}
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1 font-medium text-[var(--ink-primary)]">
+              <span>{t('detail.venueInfo')}</span>
+              <Icon
+                name="chevron"
+                className="h-4 w-4 text-[var(--ink-secondary)] transition-transform group-open:rotate-90"
+              />
+            </span>
+          </summary>
+          <div className="mt-1 space-y-2 border-t border-[var(--hairline)] pt-2.5 text-[12px] text-[var(--ink-primary)]">
+            <p className="flex items-start gap-2 leading-relaxed">
+              <Icon name="pin" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-secondary)]" />
+              <span>{lang === 'en' ? (court.address_en || court.address_tc) : (court.address_tc || court.address_en)}</span>
+            </p>
+            {court.phone && (
+              <p className="flex items-center gap-2">
+                <Icon name="phone" className="h-4 w-4 shrink-0 text-[var(--ink-secondary)]" />
+                <a
+                  href={`tel:${court.phone.replace(/\s+/g, '')}`}
+                  className="inline-flex min-h-11 items-center font-medium tabular-nums text-[var(--brand-primary)] underline-offset-2 hover:underline"
+                >
+                  {court.phone}
+                </a>
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => setFbOpen(true)}
+              className="inline-flex min-h-11 items-center rounded-[10px] px-1 text-left text-[12px] font-semibold text-[var(--brand-primary)] transition-colors hover:bg-[var(--brand-primary-tint)]"
+            >
+              {t('fb.entryCourt')}
+            </button>
+          </div>
+        </details>
+      </section>
+
+      {error && (
+        <p
+          role="alert"
+          className="paper-card mx-4 mt-3 border-l-[3px] border-l-[var(--sem-caution)] bg-[var(--sem-caution-tint)] p-3 text-[13px] font-medium text-[var(--ink-primary)]"
+        >
+          {detailCopy(lang, 'refreshFailed')}
+        </p>
+      )}
+
+      {/* 2. Active Warnings & Safety Alerts */}
       {weather.warnings.length > 0 && (
-        <div className="ios-card mx-4 mt-3 flex gap-3 p-3.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#FF9500] text-white">
-            <Icon name="warn" className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-[12px] font-bold text-[#8A6100]">{t('detail.warnings')}</p>
-            <ul className="mt-0.5 list-inside list-disc text-[11px] leading-relaxed text-[#8A6100]/90">
+        <div className="paper-card mx-4 mt-3 flex items-start gap-2.5 border-l-[3px] border-l-[var(--sem-caution)] bg-[var(--sem-caution-tint)] p-3.5">
+          <Icon name="warn" className="mt-0.5 h-5 w-5 shrink-0 text-[var(--sem-caution)]" />
+          <div className="min-w-0">
+            <p className="text-[13px] font-bold text-[var(--sem-caution-ink)]">{t('detail.warnings')}</p>
+            <ul className="mt-1 list-inside list-disc text-[12px] leading-relaxed text-[var(--ink-primary)]">
               {weather.warnings.map((w) => <li key={w}>{w}</li>)}
             </ul>
           </div>
@@ -215,30 +278,31 @@ export default function CourtDetail() {
       )}
 
       {weather.lightning && <LightningBanner lightning={weather.lightning} />}
-
-      <PlayPlanner key={court.id} weather={weather} />
       <ComfortBanner weather={weather} />
 
       {microclimate && (
-        <div className="ios-card mx-4 mt-3 flex gap-3 p-3.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#AF52DE] text-white">
-            <Icon name="people" className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-[12px] font-bold text-[#6929A8]">{t('detail.microTitle')}</p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-[#6929A8]/90">
+        <div className="paper-card mx-4 mt-3 flex items-start gap-2.5 border-l-[3px] border-l-[var(--sem-radar)] bg-[var(--sem-radar-tint)] p-3.5">
+          <Icon name="people" className="mt-0.5 h-5 w-5 shrink-0 text-[var(--sem-radar)]" />
+          <div className="min-w-0">
+            <p className="text-[13px] font-bold text-[var(--sem-radar-ink)]">{t('detail.microTitle')}</p>
+            <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-primary)]">
               {t('detail.microBody')}
             </p>
           </div>
         </div>
       )}
 
+      {/* 3 & 4. Playability Decision + 2-Hour Radar on the first screen */}
+      <PlayPlanner key={court.id} weather={weather} />
       <NowcastStrip steps={weather.nowcast.steps} fetchedAt={weather.nowcast.fetched_at} freshness={weather.data_status?.nowcast} />
-      {/* Reporting is the "I'm here right now" action: keep it right after the
-          nowcast, before the long analytical charts, so participation is
-          visible without scrolling. */}
+
+      {/* 5. Crowdsourced ground-truth reporting */}
       <ReportSheet court={court} />
+
+      {/* 6. 48-hour forecast bars */}
       <HourlyBars hourly={weather.hourly} freshness={weather.data_status?.hourly} radarFreshness={weather.data_status?.nowcast} />
+
+      {/* 7. Calibration card */}
       {calibration && calibration.basis && (() => {
         const deltas = calibration.mapping
           .map((m) => (m.official_pct - m.corrected * 100) / 100)
@@ -250,22 +314,22 @@ export default function CourtDetail() {
             ? t('detail.calibHigh', { p: Math.round(avgDelta * 100), hi: Math.round(avgDelta * 100) + 40 })
             : t('detail.calibLow', { p: Math.round(-avgDelta * 100) });
         return (
-          <section className="ios-card mx-4 mt-4 p-4">
-            <h2 className="text-[15px] font-bold tracking-tight">{t('detail.calibTitle')}</h2>
-            <p className="mt-1.5 rounded-[10px] bg-[#F2F2F7] p-2.5 text-[12px] font-medium leading-relaxed text-[#3C3C43]">
-              💡 {interpretation}
+          <section className="paper-card mx-4 mt-3 p-4">
+            <h2 className="text-[15px] font-bold tracking-normal text-[var(--ink-primary)]">{t('detail.calibTitle')}</h2>
+            <p className="mt-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--paper-inset)] p-3 text-[12px] font-medium leading-relaxed tabular-nums text-[var(--ink-primary)]">
+              {interpretation}
             </p>
-            <p className="mt-1.5 whitespace-pre-line text-[12.5px] leading-relaxed text-slate-600">
+            <p className="mt-2 whitespace-pre-line text-[12px] leading-relaxed tabular-nums text-[var(--ink-secondary)]">
               {hintLines(t('detail.calibBasis', {
                 basis: calibration.basis === 'court' ? t('detail.basisCourt') : t('detail.basisPooled'),
                 n: calibration.n,
               }))}
             </p>
-            <div className="mt-2 grid grid-cols-5 gap-1 text-center text-[12.5px] font-semibold">
+            <div className="mt-2.5 grid grid-cols-5 gap-1.5 text-center text-[12px] tabular-nums">
               {calibration.mapping.map((m) => (
-                <div key={m.official_pct} className="rounded-[8px] bg-[#161616]/[0.045] py-1.5">
-                  <div className="text-slate-500">{t('detail.saidPct', { p: m.official_pct })}</div>
-                  <div className="font-bold text-slate-900">
+                <div key={m.official_pct} className="rounded-[10px] border border-[var(--hairline)] bg-[var(--paper-inset)] px-1 py-2">
+                  <div className="text-[var(--ink-secondary)]">{t('detail.saidPct', { p: m.official_pct })}</div>
+                  <div className="mt-0.5 font-bold text-[var(--ink-primary)]">
                     {t('detail.actualPct', { p: Math.round(m.corrected * 100) })}
                   </div>
                 </div>
@@ -274,13 +338,19 @@ export default function CourtDetail() {
           </section>
         );
       })()}
+
+      {/* 8. Persistence, Accuracy Scorecard, Check-in, Reminders */}
       {weather.persistence && <PersistenceCard data={weather.persistence} />}
       {scores && <ScoreCard scores={scores} />}
       <CheckInCard court={court} />
       <SubscribeBox court={court} />
-      {fbOpen && (
-        <FeedbackSheet court={court} presetCategory="data" onClose={() => setFbOpen(false)} />
-      )}
+
+      <FeedbackSheet
+        open={fbOpen}
+        court={court}
+        presetCategory="data"
+        onClose={() => setFbOpen(false)}
+      />
     </div>
   );
 }

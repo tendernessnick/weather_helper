@@ -1,3 +1,9 @@
+/**
+ * Admin — Token-gated operations dashboard aligned to Plan A tokens.
+ * Plan A ("Court Paper & Swiss Telemetry") provenance:
+ * - light-paper / diagram-design: flat `.paper-card` (L1), `--paper-inset` tiles (L2), hairline dividers.
+ * - editorial-type-trio: >= 12px CJK floor, `tabular-nums` on counts, timestamps, dates, and distances.
+ */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '../api';
 import { courtName, useLang } from '../i18n';
@@ -10,10 +16,10 @@ import type {
 const TOKEN_KEY = 'wh_admin_token';
 
 const DOT: Record<string, string> = {
-  ok: 'bg-[#34C759]',
-  warn: 'bg-[#FF9500]',
-  stale: 'bg-[#FF3B30]',
-  missing: 'bg-[#FF3B30]',
+  ok: 'bg-[var(--sem-go)]',
+  warn: 'bg-[var(--sem-caution)]',
+  stale: 'bg-[var(--sem-danger)]',
+  missing: 'bg-[var(--sem-danger)]',
 };
 
 const SRC_LABEL: Record<AdminSource['key'], TKey> = {
@@ -50,10 +56,10 @@ const FB_STATUS: Record<FeedbackStatus, TKey> = {
 };
 
 const FB_STATUS_STYLE: Record<FeedbackStatus, string> = {
-  new: 'bg-[#FFE5E5] text-[#C0392B]',
-  ack: 'bg-[#E5F1FB] text-[#0071E3]',
-  resolved: 'bg-[#E8F8ED] text-[#1B7A3D]',
-  dismissed: 'bg-[#E9E9EB] text-[#6D6D72]',
+  new: 'border border-[var(--sem-danger-border)] bg-[var(--sem-danger-tint)] text-[var(--sem-danger)]',
+  ack: 'border border-[var(--sem-radar-border)] bg-[var(--sem-radar-tint)] text-[var(--sem-radar)]',
+  resolved: 'border border-[var(--sem-go-border)] bg-[var(--sem-go-tint)] text-[var(--sem-go)]',
+  dismissed: 'border border-[var(--hairline)] bg-[var(--paper-inset)] text-[var(--ink-secondary)]',
 };
 
 const REASON_LABEL: Record<string, TKey> = {
@@ -66,10 +72,10 @@ const REASON_LABEL: Record<string, TKey> = {
 };
 
 const INTENSITY_STYLE: Record<string, string> = {
-  none: 'bg-[#E9E9EB] text-[#6D6D72]',
-  light: 'bg-[#E5F1FB] text-[#0071E3]',
-  moderate: 'bg-[#FFF4E5] text-[#8A6100]',
-  heavy: 'bg-[#FFE5E5] text-[#C0392B]',
+  none: 'bg-[var(--paper-inset)] text-[var(--ink-secondary)]',
+  light: 'border border-[var(--sem-radar-border)] bg-[var(--sem-radar-tint)] text-[var(--sem-radar)]',
+  moderate: 'border border-[var(--sem-caution-border)] bg-[var(--sem-caution-tint)] text-[var(--sem-caution-ink)]',
+  heavy: 'border border-[var(--sem-danger-border)] bg-[var(--sem-danger-tint)] text-[var(--sem-danger)]',
 };
 
 const DB_TABLES: [string, TKey][] = [
@@ -87,9 +93,11 @@ const DB_TABLES: [string, TKey][] = [
 
 function Stat({ value, label, tone }: { value: string | number; label: string; tone?: string }) {
   return (
-    <div className="rounded-[14px] bg-[#161616]/[0.045] p-3 ring-1 ring-white/40">
-      <div className={`text-[22px] font-bold tabular-nums tracking-tight ${tone ?? ''}`}>{value}</div>
-      <div className="mt-0.5 truncate text-[10px] text-slate-500">{label}</div>
+    <div className="rounded-[10px] bg-[var(--paper-inset)] p-3">
+      <div className={`text-[22px] font-bold leading-tight tabular-nums ${tone ?? 'text-[var(--ink-primary)]'}`}>
+        {value}
+      </div>
+      <div className="mt-1 truncate text-[12px] text-[var(--ink-secondary)]">{label}</div>
     </div>
   );
 }
@@ -145,7 +153,7 @@ export default function Admin() {
       setActivity(await api.adminActivity(token, actDays));
     } catch (e) {
       if (e instanceof ApiError && (e.status === 401 || e.status === 503)) {
-        handleFailure(e);  // token problems are handled once, by the overview flow
+        handleFailure(e); // token problems are handled once, by the overview flow
       }
       /* transient errors: keep the previous data */
     }
@@ -176,9 +184,9 @@ export default function Admin() {
     setFb((prev) => prev?.map((r) => (r.id === row.id ? { ...r, status } : r)) ?? prev);
     try {
       await api.adminFeedbackUpdate(token, row.id, { status });
-      load();  // refresh the today/pending counts
+      load(); // refresh the today/pending counts
     } catch {
-      loadFeedback();  // revert to server truth on failure
+      loadFeedback(); // revert to server truth on failure
     }
   };
 
@@ -250,7 +258,7 @@ export default function Admin() {
 
   const filteredReports = useMemo(() => {
     if (!data) return [];
-    return data.recent_reports.filter(r =>
+    return data.recent_reports.filter((r) =>
       filter === 'all' ? true
         : filter === 'accepted' ? r.status === 'accepted'
           : r.status !== 'accepted');
@@ -260,27 +268,37 @@ export default function Admin() {
   if (!token) {
     return (
       <div className="mx-auto max-w-md px-4 pt-12">
-        <section className="ios-card p-5">
-          <h2 className="text-[15px] font-bold tracking-tight">{t('admin.title')}</h2>
-          <p className="mt-0.5 text-[11px] text-slate-500">{t('admin.subtitle')}</p>
-          <label className="ios-header mt-4 block">{t('admin.tokenLabel')}</label>
+        <section className="paper-card p-5">
+          <h1 className="display-tight text-[22px] font-bold leading-tight text-[var(--ink-primary)]">
+            {t('admin.title')}
+          </h1>
+          <p className="mt-1 text-[13px] text-[var(--ink-secondary)]">{t('admin.subtitle')}</p>
+          <label htmlFor="admin-token-input" className="mt-4 block text-[13px] font-semibold text-[var(--ink-secondary)]">
+            {t('admin.tokenLabel')}
+          </label>
           <input
+            id="admin-token-input"
             type="password"
             value={input}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') submitToken(); }}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') submitToken(); }}
             placeholder={t('admin.tokenPlaceholder')}
-            className="mt-1.5 w-full rounded-[10px] bg-[#E9E9EB] px-3 py-2.5 text-[14px] outline-none focus:ring-2 focus:ring-[#0071E3]/40"
+            className="mt-1.5 min-h-11 w-full rounded-[10px] border border-[var(--hairline-strong)] bg-[var(--paper-inset)] px-3 py-2 text-[14px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
           />
-          <p className="mt-1.5 text-[11px] text-slate-500">{t('admin.tokenHint')}</p>
+          <p className="mt-1.5 text-[12px] text-[var(--ink-secondary)]">{t('admin.tokenHint')}</p>
           <button
+            type="button"
             onClick={submitToken}
             disabled={gateBusy || !input.trim()}
-            className="mt-4 w-full rounded-full bg-[#34C759] px-3.5 py-2.5 text-[14px] font-semibold text-white disabled:bg-black/20"
+            className="mt-4 min-h-11 w-full rounded-[10px] bg-[var(--brand-primary)] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[var(--brand-primary-hover)] disabled:opacity-40"
           >
             {gateBusy ? t('admin.entering') : t('admin.enter')}
           </button>
-          {gateMsg && <p className="mt-3 text-[12px] leading-relaxed text-[#C0392B]">{gateMsg}</p>}
+          {gateMsg && (
+            <p role="alert" className="mt-3 text-[13px] leading-relaxed text-[var(--sem-danger)]">
+              {gateMsg}
+            </p>
+          )}
         </section>
       </div>
     );
@@ -291,15 +309,17 @@ export default function Admin() {
   const reasons = data
     ? Object.entries(data.reports_today.by_status).filter(([, v]) => v > 0)
     : [];
-  const trendMax = data ? Math.max(...data.reports_trend_7d.map(d => d.count)) : 0;
+  const trendMax = data ? Math.max(...data.reports_trend_7d.map((d) => d.count)) : 0;
 
   return (
     <div className="pb-4">
-      <div className="mx-4 mt-4 flex items-start justify-between gap-2">
+      <div className="mx-4 mt-5 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h1 className="text-[17px] font-bold tracking-tight">{t('admin.title')}</h1>
+          <h1 className="display-tight text-[22px] font-bold leading-tight text-[var(--ink-primary)]">
+            {t('admin.title')}
+          </h1>
           {data && (
-            <p className="mt-0.5 text-[11px] text-slate-500">
+            <p className="mt-0.5 text-[12px] tabular-nums text-[var(--ink-secondary)]">
               {t('admin.updatedAgo', { t: fmtDur(Math.round((nowTick - fetchedAt) / 1000)) })}
               {' · '}
               {t('admin.uptime', { t: fmtDur(data.uptime_sec) })}
@@ -308,14 +328,16 @@ export default function Admin() {
         </div>
         <div className="flex shrink-0 gap-2">
           <button
+            type="button"
             onClick={() => { load(); loadActivity(); loadFeedback(); }}
-            className="rounded-full bg-[#E9E9EB] px-3 py-1.5 text-[12px] font-semibold text-[#3C3C43] active:bg-[#D8D8DC]"
+            className="min-h-11 rounded-[10px] border border-[var(--hairline-strong)] bg-[var(--paper-card)] px-3.5 text-[12px] font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--paper-hover)]"
           >
             {t('admin.refresh')}
           </button>
           <button
+            type="button"
             onClick={logout}
-            className="rounded-full bg-[#E9E9EB] px-3 py-1.5 text-[12px] font-semibold text-[#C0392B] active:bg-[#D8D8DC]"
+            className="min-h-11 rounded-[10px] border border-[var(--sem-danger-border)] bg-[var(--paper-card)] px-3.5 text-[12px] font-semibold text-[var(--sem-danger)] transition-colors hover:bg-[var(--sem-danger-tint)]"
           >
             {t('admin.logout')}
           </button>
@@ -323,32 +345,41 @@ export default function Admin() {
       </div>
 
       {loadErr && (
-        <div className="mx-4 mt-3 rounded-[10px] bg-[#FFE5E5] px-3 py-2 text-[12px] leading-relaxed text-[#C0392B]">
+        <div
+          role="alert"
+          className="mx-4 mt-3 rounded-[10px] border border-[var(--sem-danger-border)] bg-[var(--sem-danger-tint)] px-3.5 py-2.5 text-[13px] leading-relaxed text-[var(--sem-danger)]"
+        >
           {t('admin.loadFail', { msg: loadErr })}
         </div>
       )}
 
       {!data && !loadErr && (
-        <div className="p-8 text-center text-sm text-slate-500">{t('common.loading')}</div>
+        <div role="status" className="p-8 text-center text-[14px] text-[var(--ink-secondary)]">
+          {t('common.loading')}
+        </div>
       )}
 
       {data && (
         <>
           {/* data freshness */}
-          <section className="ios-card mx-4 mt-4 p-4">
-            <h2 className="text-[15px] font-bold tracking-tight">{t('admin.freshnessTitle')}</h2>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">{t('admin.freshnessNote')}</p>
-            <div className="mt-1 divide-y divide-black/5">
-              {data.sources.map(s => (
+          <section className="paper-card mx-4 mt-4 p-4">
+            <h2 className="text-[16px] font-bold text-[var(--ink-primary)]">{t('admin.freshnessTitle')}</h2>
+            <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
+              {t('admin.freshnessNote')}
+            </p>
+            <div className="mt-2 divide-y divide-[var(--hairline)]">
+              {data.sources.map((s) => (
                 <div key={s.key} className="flex items-center gap-2.5 py-2.5">
                   <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[s.status]}`} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[14px] font-medium">{t(SRC_LABEL[s.key])}</div>
-                    <div className="mt-0.5 text-[11px] tabular-nums text-slate-500">
+                    <div className="truncate text-[14px] font-medium text-[var(--ink-primary)]">
+                      {t(SRC_LABEL[s.key])}
+                    </div>
+                    <div className="mt-0.5 text-[12px] tabular-nums text-[var(--ink-secondary)]">
                       {s.last_data_at ? s.last_data_at.slice(11, 16) : t('admin.noData')}
                     </div>
                   </div>
-                  <div className="shrink-0 text-[12px] tabular-nums text-slate-500">
+                  <div className="shrink-0 text-[12px] tabular-nums text-[var(--ink-secondary)]">
                     {fmtAgo(s.age_sec)}
                   </div>
                 </div>
@@ -357,21 +388,27 @@ export default function Admin() {
           </section>
 
           {/* scheduler jobs */}
-          <section className="ios-card mx-4 mt-4 p-4">
-            <h2 className="text-[15px] font-bold tracking-tight">{t('admin.jobsTitle')}</h2>
-            <div className="mt-1 divide-y divide-black/5">
+          <section className="paper-card mx-4 mt-4 p-4">
+            <h2 className="text-[16px] font-bold text-[var(--ink-primary)]">{t('admin.jobsTitle')}</h2>
+            <div className="mt-2 divide-y divide-[var(--hairline)]">
               {Object.entries(data.jobs).map(([id, j]) => (
                 <div key={id} className="py-2.5">
                   <div className="flex items-center gap-2.5">
                     <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                      j.runs === 0 ? 'bg-[#8E8E93]' : j.last_error ? 'bg-[#FF3B30]' : 'bg-[#34C759]'
+                      j.runs === 0
+                        ? 'bg-[var(--ink-muted)]'
+                        : j.last_error
+                          ? 'bg-[var(--sem-danger)]'
+                          : 'bg-[var(--sem-go)]'
                     }`} />
-                    <div className="min-w-0 flex-1 truncate text-[14px] font-medium">{jobName(id)}</div>
-                    <div className="shrink-0 text-[11px] tabular-nums text-slate-500">
+                    <div className="min-w-0 flex-1 truncate text-[14px] font-medium text-[var(--ink-primary)]">
+                      {jobName(id)}
+                    </div>
+                    <div className="shrink-0 text-[12px] tabular-nums text-[var(--ink-secondary)]">
                       {t('admin.jobNext', { t: fmtDur(j.next_run_in_sec) })}
                     </div>
                   </div>
-                  <div className="mt-0.5 pl-[18px] text-[11px] tabular-nums text-slate-500">
+                  <div className="mt-0.5 pl-[18px] text-[12px] tabular-nums text-[var(--ink-secondary)]">
                     {j.runs === 0
                       ? (j.last_start ? t('admin.jobRunning') : t('admin.jobNever'))
                       : `${t('admin.jobStat', {
@@ -380,7 +417,7 @@ export default function Admin() {
                         })} · ${fmtAgo(ageSec(j.last_ok))}`}
                   </div>
                   {j.last_error && (
-                    <div className="mt-1 break-all pl-[18px] text-[11px] leading-relaxed text-[#C0392B]">
+                    <div className="mt-1 break-all pl-[18px] text-[12px] leading-relaxed text-[var(--sem-danger)]">
                       {j.last_error}
                     </div>
                   )}
@@ -390,33 +427,45 @@ export default function Admin() {
           </section>
 
           {/* today's reports */}
-          <section className="ios-card mx-4 mt-4 p-4">
-            <h2 className="text-[15px] font-bold tracking-tight">{t('admin.reportsTitle')}</h2>
+          <section className="paper-card mx-4 mt-4 p-4">
+            <h2 className="text-[16px] font-bold text-[var(--ink-primary)]">{t('admin.reportsTitle')}</h2>
             <div className="mt-3 grid grid-cols-3 gap-2">
               <Stat value={data.reports_today.total} label={t('admin.stat.total')} />
-              <Stat value={data.reports_today.accepted} label={t('admin.stat.accepted')} />
-              <Stat value={rejectedToday} label={t('admin.stat.rejected')} tone="text-[#C0392B]" />
+              <Stat value={data.reports_today.accepted} label={t('admin.stat.accepted')} tone="text-[var(--sem-go)]" />
+              <Stat value={rejectedToday} label={t('admin.stat.rejected')} tone="text-[var(--sem-danger)]" />
             </div>
             {reasons.length > 0 && (
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {reasons.map(([k, v]) => (
-                  <span key={k} className="rounded-full bg-[#FFE5E5] px-2 py-0.5 text-[10px] font-medium text-[#C0392B]">
+                  <span
+                    key={k}
+                    className="rounded-[6px] border border-[var(--sem-danger-border)] bg-[var(--sem-danger-tint)] px-2 py-0.5 text-[12px] font-medium tabular-nums text-[var(--sem-danger)]"
+                  >
                     {`${reasonLabel(k)} ${v}`}
                   </span>
                 ))}
               </div>
             )}
-            <h3 className="ios-header mt-4">{t('admin.trendTitle')}</h3>
+            <h3 className="mt-4 text-[13px] font-semibold text-[var(--ink-secondary)]">
+              {t('admin.trendTitle')}
+            </h3>
             <div className="mt-2 grid grid-cols-7 gap-1">
-              {data.reports_trend_7d.map(d => {
-                const h = trendMax > 0 ? Math.max(3, Math.round(d.count / trendMax * 44)) : 3;
+              {data.reports_trend_7d.map((d) => {
+                const h = trendMax > 0 ? Math.max(3, Math.round((d.count / trendMax) * 44)) : 3;
                 return (
                   <div key={d.date} className="flex flex-col items-center" title={`${d.date}: ${d.count}`}>
                     <div className="flex h-11 w-full items-end">
-                      <div className={`w-full rounded-[3px] ${d.count > 0 ? 'bg-[#007AFF]/80' : 'bg-[#E5E5EA]'}`} style={{ height: `${h}px` }} />
+                      <div
+                        className={`w-full rounded-[3px] ${d.count > 0 ? 'bg-[var(--sem-radar)]' : 'bg-[var(--paper-inset)]'}`}
+                        style={{ height: `${h}px` }}
+                      />
                     </div>
-                    <div className="mt-1 text-[9px] tabular-nums text-slate-400">{d.date.slice(5)}</div>
-                    <div className="text-[9px] font-semibold tabular-nums text-slate-500">{d.count}</div>
+                    <div className="mt-1 whitespace-nowrap text-[12px] tabular-nums text-[var(--ink-secondary)]">
+                      {d.date.slice(5)}
+                    </div>
+                    <div className="text-[12px] font-semibold tabular-nums text-[var(--ink-secondary)]">
+                      {d.count}
+                    </div>
                   </div>
                 );
               })}
@@ -424,15 +473,18 @@ export default function Admin() {
           </section>
 
           {/* recent reports feed */}
-          <section className="ios-card mx-4 mt-4 p-4">
-            <h2 className="text-[15px] font-bold tracking-tight">{t('admin.recentTitle')}</h2>
-            <div className="mt-3 flex rounded-[10px] bg-[#E9E9EB] p-[2px] text-[12px] font-semibold">
-              {(['all', 'accepted', 'rejected'] as const).map(f => (
+          <section className="paper-card mx-4 mt-4 p-4">
+            <h2 className="text-[16px] font-bold text-[var(--ink-primary)]">{t('admin.recentTitle')}</h2>
+            <div className="mt-3 flex rounded-[10px] bg-[var(--paper-inset)] p-[2px] text-[12px] font-semibold">
+              {(['all', 'accepted', 'rejected'] as const).map((f) => (
                 <button
                   key={f}
+                  type="button"
                   onClick={() => setFilter(f)}
-                  className={`flex-1 rounded-[8px] px-3 py-1 transition-colors ${
-                    filter === f ? 'bg-white text-slate-900 shadow-[0_1px_3px_rgba(0,0,0,0.12)]' : 'text-[#6D6D72]'
+                  className={`min-h-9 flex-1 rounded-[8px] border px-3 py-1 transition-colors ${
+                    filter === f
+                      ? 'border-[var(--hairline)] bg-[var(--paper-card)] text-[var(--ink-primary)]'
+                      : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
                   {t(`admin.filter.${f}` as TKey)}
@@ -440,28 +492,30 @@ export default function Admin() {
               ))}
             </div>
             {filteredReports.length === 0 ? (
-              <p className="py-6 text-center text-[12px] text-slate-500">{t('admin.emptyReports')}</p>
+              <p className="py-6 text-center text-[13px] text-[var(--ink-secondary)]">{t('admin.emptyReports')}</p>
             ) : (
-              <ul className="divide-y divide-black/5">
-                {filteredReports.map(r => (
+              <ul className="mt-1 divide-y divide-[var(--hairline)]">
+                {filteredReports.map((r) => (
                   <li key={r.id}>
                     <a href={`/courts/${r.court_id}`} className="flex items-center gap-2 py-2.5">
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13px] font-medium">
+                        <div className="truncate text-[14px] font-medium text-[var(--ink-primary)]">
                           {courtName({ name_sc: r.court_name_sc, name_tc: r.court_name_tc, name_en: r.court_name_en }, lang)}
                         </div>
-                        <div className="mt-0.5 truncate text-[11px] tabular-nums text-slate-500">
+                        <div className="mt-0.5 truncate text-[12px] tabular-nums text-[var(--ink-secondary)]">
                           {r.created_at.slice(11, 16)}
                           {' · '}
                           {r.device_id.slice(0, 8)}
                           {r.distance_m != null && ` · ${t('admin.distance', { m: Math.round(r.distance_m) })}`}
                         </div>
                       </div>
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${INTENSITY_STYLE[r.intensity] ?? INTENSITY_STYLE.none}`}>
+                      <span className={`shrink-0 rounded-[6px] px-2 py-0.5 text-[12px] font-medium ${INTENSITY_STYLE[r.intensity] ?? INTENSITY_STYLE.none}`}>
                         {t(`intensity.${r.intensity}` as TKey)}
                       </span>
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                        r.status === 'accepted' ? 'bg-[#E8F8ED] text-[#1B7A3D]' : 'bg-[#FFE5E5] text-[#C0392B]'
+                      <span className={`shrink-0 rounded-[6px] px-2 py-0.5 text-[12px] font-medium ${
+                        r.status === 'accepted'
+                          ? 'border border-[var(--sem-go-border)] bg-[var(--sem-go-tint)] text-[var(--sem-go)]'
+                          : 'border border-[var(--sem-danger-border)] bg-[var(--sem-danger-tint)] text-[var(--sem-danger)]'
                       }`}>
                         {r.status === 'accepted' ? t('admin.filter.accepted') : reasonLabel(r.status)}
                       </span>
@@ -473,11 +527,11 @@ export default function Admin() {
           </section>
 
           {/* user feedback inbox */}
-          <section className="ios-card mx-4 mt-4 p-4">
+          <section className="paper-card mx-4 mt-4 p-4">
             <div className="flex items-baseline justify-between gap-2">
-              <h2 className="text-[15px] font-bold tracking-tight">{t('admin.fbTitle')}</h2>
+              <h2 className="text-[16px] font-bold text-[var(--ink-primary)]">{t('admin.fbTitle')}</h2>
               {data && (
-                <span className="shrink-0 text-[11px] tabular-nums text-slate-500">
+                <span className="shrink-0 text-[12px] tabular-nums text-[var(--ink-secondary)]">
                   {t('admin.fb.pending')} {data.feedback.new_total}
                 </span>
               )}
@@ -485,19 +539,23 @@ export default function Admin() {
             {data && (
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <Stat value={data.feedback.today} label={t('admin.fb.today')} />
-                <Stat value={data.feedback.new_total} label={t('admin.fb.pending')}
-                      tone={data.feedback.new_total > 0 ? 'text-[#C0392B]' : undefined} />
+                <Stat
+                  value={data.feedback.new_total}
+                  label={t('admin.fb.pending')}
+                  tone={data.feedback.new_total > 0 ? 'text-[var(--sem-danger)]' : undefined}
+                />
               </div>
             )}
             <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
               {(['all', 'new', 'ack', 'resolved', 'dismissed'] as const).map((f) => (
                 <button
                   key={f}
+                  type="button"
                   onClick={() => setFbFilter(f)}
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  className={`min-h-9 shrink-0 rounded-[8px] px-3 py-1 text-[12px] font-semibold transition-colors ${
                     fbFilter === f
-                      ? 'bg-[#3C3C43] text-white'
-                      : 'bg-[#E9E9EB] text-[#6D6D72]'
+                      ? 'bg-[var(--brand-primary)] text-white'
+                      : 'bg-[var(--paper-inset)] text-[var(--ink-secondary)] hover:bg-[var(--paper-hover)]'
                   }`}
                 >
                   {t(f === 'all' ? 'admin.filter.all' : FB_STATUS[f])}
@@ -505,29 +563,32 @@ export default function Admin() {
               ))}
             </div>
             {!fb || fb.length === 0 ? (
-              <p className="py-6 text-center text-[12px] text-slate-500">{t('admin.fb.empty')}</p>
+              <p className="py-6 text-center text-[13px] text-[var(--ink-secondary)]">{t('admin.fb.empty')}</p>
             ) : (
-              <ul className="divide-y divide-black/5">
+              <ul className="mt-1 divide-y divide-[var(--hairline)]">
                 {fb.map((r) => (
-                  <li key={r.id} className="py-2.5">
-                    <div className="flex items-center gap-2">
-                      <span className="shrink-0 rounded-full bg-[#F2F2F7] px-2 py-0.5 text-[10px] font-medium text-[#3C3C43]">
+                  <li key={r.id} className="py-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="shrink-0 rounded-[6px] bg-[var(--paper-inset)] px-2 py-0.5 text-[12px] font-medium text-[var(--ink-primary)]">
                         {t(FB_CATEGORY[r.category])}
                       </span>
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${FB_STATUS_STYLE[r.status]}`}>
+                      <span className={`shrink-0 rounded-[6px] px-2 py-0.5 text-[12px] font-medium ${FB_STATUS_STYLE[r.status]}`}>
                         {t(FB_STATUS[r.status])}
                       </span>
-                      <span className="ml-auto shrink-0 text-[10.5px] tabular-nums text-slate-400">
+                      <span className="ml-auto shrink-0 text-[12px] tabular-nums text-[var(--ink-secondary)]">
                         {r.created_at.slice(5, 16).replace('T', ' ')}
                       </span>
                     </div>
-                    <p className="mt-1.5 whitespace-pre-wrap break-words text-[12.5px] leading-relaxed text-[#3C3C43]">
+                    <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-[var(--ink-primary)]">
                       {r.message}
                     </p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
-                      <span className="tabular-nums">{r.device_id.slice(0, 8)}</span>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[12px] text-[var(--ink-secondary)]">
+                      <span className="font-mono tabular-nums">{r.device_id.slice(0, 8)}</span>
                       {r.court_id && (
-                        <a href={`/courts/${r.court_id}`} className="text-[#007AFF] underline-offset-2 hover:underline">
+                        <a
+                          href={`/courts/${r.court_id}`}
+                          className="font-medium text-[var(--brand-primary)] underline-offset-2 hover:underline"
+                        >
                           {courtName({
                             name_sc: r.court_name_sc ?? '',
                             name_tc: r.court_name_tc ?? '',
@@ -537,20 +598,29 @@ export default function Admin() {
                       )}
                       <span className="ml-auto flex gap-1.5">
                         {r.status === 'new' && (
-                          <button onClick={() => setFbStatus(r, 'ack')}
-                                  className="rounded-full bg-[#E9E9EB] px-2 py-0.5 text-[10.5px] font-semibold text-[#3C3C43]">
+                          <button
+                            type="button"
+                            onClick={() => setFbStatus(r, 'ack')}
+                            className="min-h-8 rounded-[6px] bg-[var(--paper-inset)] px-2.5 py-1 text-[12px] font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--paper-hover)]"
+                          >
                             {t('admin.fb.ackBtn')}
                           </button>
                         )}
                         {r.status !== 'resolved' && (
-                          <button onClick={() => setFbStatus(r, 'resolved')}
-                                  className="rounded-full bg-[#E8F8ED] px-2 py-0.5 text-[10.5px] font-semibold text-[#1B7A3D]">
+                          <button
+                            type="button"
+                            onClick={() => setFbStatus(r, 'resolved')}
+                            className="min-h-8 rounded-[6px] border border-[var(--sem-go-border)] bg-[var(--sem-go-tint)] px-2.5 py-1 text-[12px] font-semibold text-[var(--sem-go)] transition-colors"
+                          >
                             {t('admin.fb.resolveBtn')}
                           </button>
                         )}
                         {r.status !== 'dismissed' && (
-                          <button onClick={() => setFbStatus(r, 'dismissed')}
-                                  className="rounded-full bg-[#E9E9EB] px-2 py-0.5 text-[10.5px] font-semibold text-[#6D6D72]">
+                          <button
+                            type="button"
+                            onClick={() => setFbStatus(r, 'dismissed')}
+                            className="min-h-8 rounded-[6px] bg-[var(--paper-inset)] px-2.5 py-1 text-[12px] font-semibold text-[var(--ink-secondary)] transition-colors hover:bg-[var(--paper-hover)]"
+                          >
                             {t('admin.fb.dismissBtn')}
                           </button>
                         )}
@@ -563,9 +633,9 @@ export default function Admin() {
           </section>
 
           {/* user activity */}
-          <section className="ios-card mx-4 mt-4 p-4">
-            <h2 className="text-[15px] font-bold tracking-tight">{t('admin.usersTitle')}</h2>
-            <div className="mt-3 grid grid-cols-3 gap-2">
+          <section className="paper-card mx-4 mt-4 p-4">
+            <h2 className="text-[16px] font-bold text-[var(--ink-primary)]">{t('admin.usersTitle')}</h2>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
               <Stat value={data.checkins.today} label={t('admin.stat.checkinsToday')} />
               <Stat value={data.checkins.week} label={t('admin.stat.checkins7d')} />
               <Stat value={data.checkins.total} label={t('admin.stat.checkinsTotal')} />
@@ -576,16 +646,19 @@ export default function Admin() {
           </section>
 
           {/* activity trends */}
-          <section className="ios-card mx-4 mt-4 p-4">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="text-[15px] font-bold tracking-tight">{t('admin.activityTitle')}</h2>
-              <div className="flex shrink-0 rounded-[10px] bg-[#E9E9EB] p-[2px] text-[11px] font-semibold">
+          <section className="paper-card mx-4 mt-4 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[16px] font-bold text-[var(--ink-primary)]">{t('admin.activityTitle')}</h2>
+              <div className="flex shrink-0 rounded-[10px] bg-[var(--paper-inset)] p-[2px] text-[12px] font-semibold">
                 {([7, 30, 90] as const).map((d) => (
                   <button
                     key={d}
+                    type="button"
                     onClick={() => setActDays(d)}
-                    className={`rounded-[8px] px-2.5 py-0.5 transition-colors ${
-                      actDays === d ? 'bg-white text-slate-900 shadow-[0_1px_3px_rgba(0,0,0,0.12)]' : 'text-[#6D6D72]'
+                    className={`rounded-[8px] border px-2.5 py-1 tabular-nums transition-colors ${
+                      actDays === d
+                        ? 'border-[var(--hairline)] bg-[var(--paper-card)] text-[var(--ink-primary)]'
+                        : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
                     {t(d === 7 ? 'admin.activity7' : d === 30 ? 'admin.activity30' : 'admin.activity90')}
@@ -594,45 +667,53 @@ export default function Admin() {
               </div>
             </div>
             {!activity ? (
-              <p className="mt-3 text-center text-[11px] text-slate-400">{t('common.loading')}</p>
+              <p className="mt-3 text-center text-[13px] text-[var(--ink-secondary)]">{t('common.loading')}</p>
             ) : (
               <>
-                <h3 className="ios-header mt-3">{t('admin.dauTitle')}</h3>
+                <h3 className="mt-3 text-[13px] font-semibold text-[var(--ink-secondary)]">
+                  {t('admin.dauTitle')}
+                </h3>
                 <div className="mt-2 flex h-14 items-end gap-[2px]">
                   {(() => {
                     const dauMax = Math.max(1, ...activity.dau.map((x) => x.devices));
                     return activity.dau.map((d) => (
                       <div key={d.date} className="flex-1" title={`${d.date}: ${d.devices}`}>
-                        <div className="w-full rounded-[2px] bg-[#34C759]/80"
-                             style={{ height: `${Math.max(2, (d.devices / dauMax) * 52)}px` }} />
+                        <div
+                          className="w-full rounded-[2px] bg-[var(--brand-primary)]"
+                          style={{ height: `${Math.max(2, (d.devices / dauMax) * 52)}px` }}
+                        />
                       </div>
                     ));
                   })()}
                 </div>
-                <div className="mt-0.5 flex justify-between text-[9px] tabular-nums text-slate-400">
+                <div className="mt-1 flex justify-between text-[12px] tabular-nums text-[var(--ink-secondary)]">
                   <span>{activity.dau[0]?.date.slice(5)}</span>
                   <span>{activity.dau[activity.dau.length - 1]?.date.slice(5)}</span>
                 </div>
 
-                <h3 className="ios-header mt-4">{t('admin.hourTitle')}</h3>
+                <h3 className="mt-4 text-[13px] font-semibold text-[var(--ink-secondary)]">
+                  {t('admin.hourTitle')}
+                </h3>
                 <div className="mt-2 flex h-10 items-end gap-[1px]">
                   {(() => {
                     const hourMax = Math.max(1, ...activity.reports_by_hour);
                     return activity.reports_by_hour.map((c, h) => (
                       <div key={h} className="flex-1" title={`${h}:00 · ${c}`}>
-                        <div className="w-full rounded-[2px] bg-[#007AFF]/70"
-                             style={{ height: `${Math.max(1, (c / hourMax) * 32)}px` }} />
+                        <div
+                          className="w-full rounded-[2px] bg-[var(--sem-radar)]"
+                          style={{ height: `${Math.max(1, (c / hourMax) * 32)}px` }}
+                        />
                       </div>
                     ));
                   })()}
                 </div>
-                <div className="mt-0.5 flex justify-between text-[9px] tabular-nums text-slate-400">
-                  <span>0</span><span>12</span><span>23</span>
+                <div className="mt-1 flex justify-between text-[12px] tabular-nums text-[var(--ink-secondary)]">
+                  <span>00</span><span>12</span><span>23</span>
                 </div>
 
                 <div className="mt-3 grid grid-cols-3 gap-2">
                   <Stat value={activity.funnel.total} label={t('admin.funnelTotal')} />
-                  <Stat value={activity.funnel.accepted} label={t('admin.stat.accepted')} />
+                  <Stat value={activity.funnel.accepted} label={t('admin.stat.accepted')} tone="text-[var(--sem-go)]" />
                   <Stat value={activity.subscriptions.created} label={t('admin.subsCreated')} />
                 </div>
               </>
@@ -640,14 +721,16 @@ export default function Admin() {
           </section>
 
           {/* database */}
-          <section className="ios-card mx-4 mt-4 p-4">
-            <h2 className="text-[15px] font-bold tracking-tight">{t('admin.dbTitle')}</h2>
+          <section className="paper-card mx-4 mt-4 p-4">
+            <h2 className="text-[16px] font-bold text-[var(--ink-primary)]">{t('admin.dbTitle')}</h2>
             {data.db.error ? (
-              <p className="mt-2 text-[12px] text-[#C0392B]">{t('admin.dbUnavailable')}</p>
+              <p className="mt-2 text-[13px] text-[var(--sem-danger)]">{t('admin.dbUnavailable')}</p>
             ) : (
               <>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">{t('admin.dbNote')}</p>
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] tabular-nums text-slate-600">
+                <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
+                  {t('admin.dbNote')}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] tabular-nums text-[var(--ink-secondary)]">
                   <span>{t('admin.dbSize', { v: data.db.db_size_mb ?? '—' })}</span>
                   {typeof data.db.db_file_created_at === 'string' && (
                     <span>{t('admin.dbCreated', { t: data.db.db_file_created_at.slice(0, 16).replace('T', ' ') })}</span>
@@ -656,11 +739,11 @@ export default function Admin() {
                     <span>{t('admin.latestObservation', { t: data.db.latest_observation.slice(11, 16) })}</span>
                   )}
                 </div>
-                <div className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
+                <div className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
                   {DB_TABLES.map(([k, key]) => (
-                    <div key={k} className="flex items-baseline justify-between border-b border-black/5 pb-1">
-                      <span className="text-[11px] text-slate-500">{t(key)}</span>
-                      <span className="text-[13px] font-semibold tabular-nums">
+                    <div key={k} className="flex items-baseline justify-between border-b border-[var(--hairline)] pb-1.5">
+                      <span className="text-[12px] text-[var(--ink-secondary)]">{t(key)}</span>
+                      <span className="text-[13px] font-semibold tabular-nums text-[var(--ink-primary)]">
                         {typeof data.db[k] === 'number' ? (data.db[k] as number).toLocaleString() : data.db[k] ?? '—'}
                       </span>
                     </div>

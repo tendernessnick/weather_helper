@@ -28,6 +28,7 @@ const S = {
 
   // --- shared ---
   'common.loading': ['加载中…', '載入中…', 'Loading…'],
+  'common.close': ['关闭', '關閉', 'Close'],
   'common.building': ['积累中', '積累中', 'building up'],
   'zone.go': ['低风险', '低風險', 'LOW'],
   'zone.edge': ['需留意', '需留意', 'CAUTION'],
@@ -53,6 +54,7 @@ const S = {
   // --- court detail ---
   'detail.notFound': ['球场不存在，', '球場不存在，', 'Court not found — '],
   'detail.backList': ['返回列表', '返回列表', 'back to list'],
+  'detail.venueInfo': ['场地信息', '場地資訊', 'Venue info'],
   'detail.now': ['当前市区 {t}°C · 湿度 {h}%', '現時市區 {t}°C · 濕度 {h}%', 'Now in town {t}°C · humidity {h}%'],
   'detail.warnings': ['天文台生效警告', '天文台生效警告', 'HKO warnings in force'],
   'detail.microTitle': ['微气候球场', '微氣候球場', 'Microclimate court'],
@@ -132,7 +134,7 @@ const S = {
   'hourly.vFuseHigh': ['融合值 {f}%，下雨是大概率事件，这个时段不建议硬打', '融合值 {f}%，下雨是大概率事件，這個時段不建議硬打', 'Fused {f}% — rain is likely; better not to force this slot'],
   'hourly.vFuseEdge': ['融合值 {f}%，五五开的边缘时段：能改就改，要打就盯紧临近预报', '融合值 {f}%，五五開的邊緣時段：能改就改，要打就盯緊臨近預報', 'Fused {f}% — a coin-flip slot: reschedule if you can, else watch the nowcast'],
   'hourly.vFuseLow': ['雷达与校正预报融合后只有 {f}%，这一小时风险不大', '雷達與校正預報融合後只有 {f}%，這一小時風險不大', 'Fused only {f}% — low risk this hour'],
-  'hourly.thunder': ['⚠️ 该时段预报有雷暴', '⚠️ 該時段預報有雷暴', '⚠️ thunderstorm forecast this hour'],
+  'hourly.thunder': ['该时段预报有雷暴', '該時段預報有雷暴', 'thunderstorm forecast this hour'],
 
   // --- score card ---
   'score.title': ['预报可信吗？（近 {n} 天）', '預報可信嗎？（近 {n} 天）', 'Can you trust the forecasts? (last {n}d)'],
@@ -209,6 +211,8 @@ const S = {
   'mr.tag.hit': ['有言在先', '有言在先', 'Forecast warned'],
   'mr.recover': ['换手机/清过数据？用通行码找回战报', '換手機/清過數據？用通行碼找回戰報', 'New phone / cleared data? Recover with your passcode'],
   'mr.codeCurrent': ['当前通行码（复制保存）：', '當前通行碼（複製保存）：', 'Your passcode (copy & keep):'],
+  'mr.copy': ['复制', '複製', 'Copy'],
+  'mr.copied': ['已复制', '已複製', 'Copied'],
   'mr.codePlaceholder': ['在新设备输入旧通行码认领', '在新設備輸入舊通行碼認領', 'Enter old passcode to claim'],
   'mr.claim': ['认领', '認領', 'Claim'],
   'mr.claimed': ['已认领（{c} 次打卡 · {r} 次上报），刷新后生效', '已認領（{c} 次打卡 · {r} 次上報），刷新後生效', 'Claimed ({c} check-ins · {r} reports) — reload to apply'],
@@ -217,7 +221,7 @@ const S = {
   // --- reminders ---
   'remind.title': ['球场下雨风险提醒', '球場下雨風險提醒', 'Court rain-risk reminder'],
   'remind.riskyText': ['{name}：{hhmm} 前后降水概率约 {p}%，留意场地情况', '{name}：{hhmm} 前後降水概率約 {p}%，留意場地情況', '{name}: ~{p}% rain chance around {hhmm} — check court conditions'],
-  'remind.okText': ['{name}：{hhmm} 时段目前无雨风险，放心打球 ☀️', '{name}：{hhmm} 時段目前無雨風險，放心打球 ☀️', '{name}: no rain risk around {hhmm} — enjoy ☀️'],
+  'remind.okText': ['{name}：{hhmm} 时段目前无雨风险，放心打球', '{name}：{hhmm} 時段目前無雨風險，放心打球', '{name}: no rain risk around {hhmm} — enjoy'],
   'remind.banner': ['{hhmm} 提醒', '{hhmm} 提醒', '{hhmm} reminder'],
   'remind.riskyBody': ['降水概率约 {p}%，出门前再看一眼临近预报', '降水概率約 {p}%，出門前再看一眼臨近預報', '~{p}% rain chance — check the nowcast before leaving'],
   'remind.okBody': ['该时段目前无雨风险', '該時段目前無雨風險', 'No rain risk for this slot'],
@@ -249,7 +253,7 @@ const S = {
   'map.step1': ['+1时', '+1時', '+1h'],
   'map.step2': ['+1.5时', '+1.5時', '+1.5h'],
   'map.step3': ['+2时', '+2時', '+2h'],
-  'map.nearest': ['💡 离你最近的雨团在{dir}方向约 {km} 公里', '💡 離你最近的雨團在{dir}方向約 {km} 公里', '💡 Nearest rain is ~{km} km to your {dir}'],
+  'map.nearest': ['离你最近的雨团在{dir}方向约 {km} 公里', '離你最近的雨團在{dir}方向約 {km} 公里', 'Nearest rain is ~{km} km to your {dir}'],
   'map.near': ['——就在附近，出门前盯紧临近预报', '——就在附近，出門前盯緊臨近預報', ' — right nearby; watch the nowcast before leaving'],
   'map.mid': ['——还有段距离，留意移向', '——還有段距離，留意移向', ' — some distance away; watch its movement'],
   'map.far': ['——暂时威胁不大', '——暫時威脅不大', ' — no immediate threat'],
@@ -259,7 +263,8 @@ const S = {
   'map.footnote': ['由本站每 12 分钟抓取的天文台全港降雨临近预报网格自绘；蓝格越深雨越大（浅蓝≈0.1、深蓝≥5 毫米/半小时）。点"看雨离我多远"需要在手机上允许定位；点地图可全屏缩放。', '由本站每 12 分鐘抓取的天文台全港降雨臨近預報網格自繪；藍格越深雨越大（淺藍≈0.1、深藍≥5 毫米/半小時）。點「看雨離我多遠」需要在手機上允許定位；點地圖可全螢幕縮放。', 'Drawn from the HKO gridded rainfall nowcast we fetch every 12 min; darker blue = heavier (light ≈0.1, dark ≥5 mm/30min). Locate needs permission; tap the map for full screen.'],
 
   // --- insights ---
-  'ins.guideTitle': ['📊 这页是什么？怎么读？（点开 30 秒入门）', '📊 這頁是什麼？怎麼讀？（點開 30 秒入門）', '📊 What is this page? (30-second primer)'],
+  'ins.title': ['预报洞察与战报', '預報洞察與戰報', 'Forecast Insights'],
+  'ins.guideTitle': ['这页是什么？怎么读？（点开 30 秒入门）', '這頁是什麼？怎麼讀？（點開 30 秒入門）', 'What is this page? (30-second primer)'],
   'ins.guide1': ['1. 本站持续把"预报当时怎么说的"存档，和"实际下没下"自动对账——这页就是对账结果。', '1. 本站持續把「預報當時怎麼說的」存檔，和「實際下沒下」自動對賬——這頁就是對賬結果。', '1. We archive what each forecast said and reconcile it with what actually happened — this page is the ledger.'],
   'ins.guide2': ['2. 每个数字都带样本量 n：n 越小越会抖，别把小样本的数字当真理；显示"积累中"就是还不够。', '2. 每個數字都帶樣本量 n：n 越小越會抖，別把小樣本的數字當真理；顯示「積累中」就是還不夠。', '2. Every number carries its sample size n: small n wobbles — ignore it; "building up" means not enough yet.'],
   'ins.guide3': ['3. 和"历史平均"比的分数（BSS）才是真本事：因为香港本来就不常下雨，闭眼说"没雨"也能蒙对 88%。', '3. 和「歷史平均」比的分數（BSS）才是真本事：因為香港本來就不常下雨，閉眼說「沒雨」也能蒙對 88%。', '3. Skill vs the historical average (BSS) is what counts: Hong Kong is so dry that blindly saying "no rain" scores 88%.'],
@@ -316,9 +321,9 @@ const S = {
   'ins.trend180': ['180 天', '180 天', '180d'],
   'ins.trendRolling': ['7 天滚动准确率（线）· 每日准确率（点，可点按）', '7 天滾動準確率（線）· 每日準確率（點，可點按）', '7-day rolling accuracy (line) · daily (dots, tappable)'],
   'ins.trendDetail': ['{d}：准确率 {a}% · Brier {b} · n={n}（7 天滚动 {r}%）', '{d}：準確率 {a}% · Brier {b} · n={n}（7 天滾動 {r}%）', '{d}: accuracy {a}% · Brier {b} · n={n} (7-day {r}%)'],
-  'ins.trendUp': ['💡 最近 7 天比全期均值高 {p} 个百分点——预报最近更准了', '💡 最近 7 天比全期均值高 {p} 個百分點——預報最近更準了', '💡 Last 7 days beat the window average by {p} pts — sharper lately'],
-  'ins.trendDown': ['💡 最近 7 天比全期均值低 {p} 个百分点——最近有点飘', '💡 最近 7 天比全期均值低 {p} 個百分點——最近有點飄', '💡 Last 7 days trail the window average by {p} pts — wobbling'],
-  'ins.trendFlat': ['💡 最近 7 天与全期均值基本持平', '💡 最近 7 天與全期均值基本持平', '💡 Last 7 days roughly match the window average'],
+  'ins.trendUp': ['最近 7 天比全期均值高 {p} 个百分点——预报最近更准了', '最近 7 天比全期均值高 {p} 個百分點——預報最近更準了', 'Last 7 days beat the window average by {p} pts — sharper lately'],
+  'ins.trendDown': ['最近 7 天比全期均值低 {p} 个百分点——最近有点飘', '最近 7 天比全期均值低 {p} 個百分點——最近有點飄', 'Last 7 days trail the window average by {p} pts — wobbling'],
+  'ins.trendFlat': ['最近 7 天与全期均值基本持平', '最近 7 天與全期均值基本持平', 'Last 7 days roughly match the window average'],
   'ins.trendEmpty': ['样本还在积累中', '樣本還在積累中', 'Samples still building'],
   'ins.dryTitle': ['哪些球场天生干燥？', '哪些球場天生乾燥？', 'Which courts are naturally dry?'],
   'ins.dryQuestion': ['同样一场雨，哪片场地天生更干（十年气候底数，与预报无关）', '同樣一場雨，哪片場地天生更乾（十年氣候底數，與預報無關）', 'Same rain, different courts: the built-in 10-year dryness ranking (forecast-independent)'],
@@ -339,9 +344,9 @@ const S = {
   'ins.disOm': ['Open-Meteo', 'Open-Meteo', 'Open-Meteo'],
   'ins.disF3': ['临近预报', '臨近預報', 'Nowcast'],
   'ins.disBothRate': ['{a} 对 {x}% · {b} 对 {y}%', '{a} 對 {x}% · {b} 對 {y}%', '{a} right {x}% · {b} right {y}%'],
-  'ins.disVerdictOm': ['💡 打架时更多是 Open-Meteo 对：{p}% 的分歧场次它报对（n={n}）', '💡 打架時更多是 Open-Meteo 對：{p}% 的分歧場次它報對（n={n}）', '💡 Open-Meteo wins more disagreements: right in {p}% of them (n={n})'],
-  'ins.disVerdictF3': ['💡 打架时更多是临近预报对：{p}% 的分歧场次它报对（n={n}）', '💡 打架時更多是臨近預報對：{p}% 的分歧場次它報對（n={n}）', '💡 The nowcast wins more disagreements: right in {p}% of them (n={n})'],
-  'ins.disVerdictTie': ['💡 两源打架时胜负各半，没有明显该信谁', '💡 兩源打架時勝負各半，沒有明顯該信誰', '💡 Disagreements split evenly — no clear winner'],
+  'ins.disVerdictOm': ['打架时更多是 Open-Meteo 对：{p}% 的分歧场次它报对（n={n}）', '打架時更多是 Open-Meteo 對：{p}% 的分歧場次它報對（n={n}）', 'Open-Meteo wins more disagreements: right in {p}% of them (n={n})'],
+  'ins.disVerdictF3': ['打架时更多是临近预报对：{p}% 的分歧场次它报对（n={n}）', '打架時更多是臨近預報對：{p}% 的分歧場次它報對（n={n}）', 'The nowcast wins more disagreements: right in {p}% of them (n={n})'],
+  'ins.disVerdictTie': ['两源打架时胜负各半，没有明显该信谁', '兩源打架時勝負各半，沒有明顯該信誰', 'Disagreements split evenly — no clear winner'],
 
   // --- home (landing page) ---
   'home.heroTitle': ['香港网球人的天气助手', '香港網球人的天氣助手', "Hong Kong tennis players' weather companion"],

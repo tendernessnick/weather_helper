@@ -19,8 +19,8 @@ export default defineConfig({
         lang: 'zh-HK',
         display: 'standalone',
         start_url: '/',
-        background_color: '#d9ecff',
-        theme_color: '#16a34a',
+        background_color: '#F6F5F0',
+        theme_color: '#14533C',
         icons: [
           // 设计源文件是 public/icon.svg；改图标后跑 `npm run icons` 重新出图。
           // 构图已收在 maskable 安全区内，一份资源同时服务启动屏与桌面圆形裁切。

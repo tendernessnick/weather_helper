@@ -1,53 +1,203 @@
+/* ==========================================================================
+   Plan A: Court Paper & Swiss Telemetry
+   Provenance (G:\DSH_Coding\Front-end_Aesthetic_Accumulation):
+   - light-paper       (tokens/light-paper.css)
+   - diagram-design    (library/08-设计系统/diagram-design.md)
+   - vercel-geist-site (library/07-整站参考/vercel-geist-site.md)
+   - editorial-type-trio (library/02-排版/editorial-type-trio.md)
+   - emil-interaction-craft (library/06-交互/emil-interaction-craft.md)
+   - rauno-craft       (library/06-交互/rauno-craft.md)
+   - hallmark-design   (library/08-设计系统/hallmark-design.md)
+
+   Adaptations:
+   - --radius-drawer: 16px 16px 0 0 (adapted from light-paper.css 10px 10px 0 0
+     to maintain uniform outer card/sheet geometry with --radius-card: 16px).
+   - Zero external font CDNs for 100% offline-first PWA court reliability.
+   ========================================================================== */
+
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont,
+    "PingFang HK", "PingFang SC", "Noto Sans CJK TC", "Noto Sans CJK SC",
+    "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+
+  --color-paper-bg: #F6F5F0;
+  --color-paper-card: #FFFFFF;
+  --color-paper-inset: #EEEDE7;
+  --color-paper-hover: #E7E5DD;
+
+  --color-ink-primary: #161A17;
+  --color-ink-secondary: #555C56;
+  --color-ink-muted: #848B85;
+
+  --color-brand-primary: #14533C;
+  --color-brand-primary-hover: #0F402E;
+  --color-accent-court: #D8F338;
+
+  --color-sem-go: #157347;
+  --color-sem-caution: #B45309;
+  --color-sem-danger: #C2362B;
+  --color-sem-radar: #1D6FA5;
+
+  --radius-card: 16px;
+  --radius-inner: 10px;
+  --radius-chip: 6px;
+}
+
+:root {
+  /* Paper surfaces */
+  --paper-bg: #F6F5F0;
+  --paper-card: #FFFFFF;
+  --paper-inset: #EEEDE7;
+  --paper-hover: #E7E5DD;
+
+  /* Hairlines */
+  --hairline: rgba(22, 26, 23, 0.09);
+  --hairline-strong: rgba(22, 26, 23, 0.16);
+
+  /* Ink hierarchy */
+  --ink-primary: #161A17;
+  --ink-secondary: #555C56;
+  --ink-muted: #848B85;
+
+  /* Wimbledon brand & focal tennis spark (<2% area) */
+  --brand-primary: #14533C;
+  --brand-primary-hover: #0F402E;
+  --brand-primary-tint: rgba(20, 83, 60, 0.08);
+  --accent-court: #D8F338;
+
+  /* Weather semantic tokens */
+  --sem-go: #157347;
+  --sem-go-tint: rgba(21, 115, 71, 0.10);
+  --sem-go-border: rgba(21, 115, 71, 0.24);
+
+  --sem-caution: #B45309;
+  --sem-caution-ink: #92400E;
+  --sem-caution-tint: rgba(180, 83, 9, 0.10);
+  --sem-caution-border: rgba(180, 83, 9, 0.24);
+
+  --sem-danger: #C2362B;
+  --sem-danger-ink: #9E2118;
+  --sem-danger-tint: rgba(194, 54, 43, 0.10);
+  --sem-danger-border: rgba(194, 54, 43, 0.24);
+
+  --sem-radar: #1D6FA5;
+  --sem-radar-ink: #135480;
+  --sem-radar-tint: rgba(29, 111, 165, 0.10);
+  --sem-radar-border: rgba(29, 111, 165, 0.24);
+
+  /* Radius & layout metrics */
+  --radius-card: 16px;
+  --radius-inner: 10px;
+  --radius-chip: 6px;
+  --radius-drawer: 16px 16px 0 0;
+  --header-h: 104px;
+
+  /* Motion & Vaul drawer physics */
+  --drawer-overlay: rgba(22, 26, 23, 0.40);
+  --ease-spring: cubic-bezier(0.2, 1.3, 0.3, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-micro: 150ms;
+  --duration-base: 250ms;
+  --duration-drawer: 320ms;
+}
+
+@media (min-width: 440px) {
+  :root {
+    --header-h: 58px;
+  }
+}
 
 html {
   -webkit-tap-highlight-color: transparent;
+  background-color: var(--paper-bg);
 }
 
 body {
-  background-color: #F2F2F7; /* iOS systemGroupedBackground */
-  color: #111114;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
-    Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background-color: var(--paper-bg);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-/* Liquid-glass card: translucent white, hairline light edge, top inner
-   highlight and a soft lift — reads as glass over the sky gradient. */
-.ios-card {
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.62);
-  border: 0.5px solid rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(20px) saturate(170%);
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.65),
-    0 1px 1px rgba(17, 17, 20, 0.03),
-    0 12px 32px -14px rgba(17, 17, 20, 0.14);
+html[lang="en"] .display-tight {
+  letter-spacing: -0.02em;
 }
 
-/* iOS grouped-list section header */
-.ios-header {
-  color: #6D6D72;
-  font-size: 13px;
-  font-weight: 400;
+@layer components {
+  /* Flat uncoated-paper card: 1px hairline, zero shadow, zero backdrop-filter */
+  .paper-card {
+    border-radius: var(--radius-card);
+    background: var(--paper-card);
+    border: 1px solid var(--hairline);
+  }
 }
 
-/* full-screen sheet slide-up (iOS sheet easing) */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Vaul-style bottom drawer entry animations */
+@keyframes drawer-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes drawer-sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.drawer-overlay-enter {
+  animation: drawer-overlay-in 200ms ease-out;
+}
+
+.drawer-sheet-enter {
+  animation: drawer-sheet-in var(--duration-drawer) var(--ease-spring);
+}
+
+/* Full-screen sheet slide-up (RainMap fullscreen) */
 @keyframes sheet-up {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
 }
 .sheet-up {
-  animation: sheet-up 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  animation: sheet-up var(--duration-drawer) var(--ease-out-expo);
 }
 
+:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
 
-:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 3px; }
-#main-content { scroll-margin-top: 112px; }
-.skip-link { position: absolute; left: 1rem; top: -10rem; z-index: 100; border-radius: 8px; padding: 12px; background: white; color: #1e40af; }
-.skip-link:focus { top: 8px; }
+#main-content {
+  scroll-margin-top: calc(var(--header-h) + 8px);
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -10rem;
+  z-index: 100;
+  border-radius: 8px;
+  border: 1px solid var(--hairline-strong);
+  padding: 10px 14px;
+  background: var(--paper-card);
+  color: var(--brand-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+.skip-link:focus {
+  top: 8px;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

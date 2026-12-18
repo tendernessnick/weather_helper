@@ -13,6 +13,10 @@ const INTENSITY_KEY: Record<string, TKey> = {
   none: 'intensity.none', light: 'intensity.light', moderate: 'intensity.moderate', heavy: 'intensity.heavy',
 };
 
+/**
+ * Recent player ground-truth reports (Plan A: light-paper, diagram-design):
+ * - Hairline-divided inline list with 12px semantic chips and tabular-nums timestamps.
+ */
 export default function RecentReports({ courtId }: { courtId: string }) {
   const { t } = useLang();
   const [reports, setReports] = useState<RecentReport[] | null>(null);
@@ -30,8 +34,8 @@ export default function RecentReports({ courtId }: { courtId: string }) {
   if (reports === null) return null;
   if (reports.length === 0) {
     return (
-      <p className="mt-2 text-[12px] leading-relaxed text-[#8E8E93]">
-        <Icon name="people" className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
+      <p className="mt-3 border-t border-[var(--hairline)] pt-2.5 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
+        <Icon name="people" className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" />
         {t('recent.empty')}
       </p>
     );
@@ -43,18 +47,23 @@ export default function RecentReports({ courtId }: { courtId: string }) {
   };
 
   return (
-    <div className="mt-2.5 border-t border-black/5 pt-2.5">
-      <p className="text-[12.5px] font-semibold text-[#3C3C43]">
-        <Icon name="people" className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-[#8E8E93]" />
+    <div className="mt-3 border-t border-[var(--hairline)] pt-2.5">
+      <p className="text-[12px] font-semibold text-[var(--ink-primary)]">
+        <Icon name="people" className="mr-1.5 inline h-3.5 w-3.5 align-[-2px] text-[var(--ink-secondary)]" />
         {t('recent.title')}
       </p>
-      <ul className="mt-1 flex flex-wrap gap-1.5">
+      <ul className="mt-2 flex flex-wrap gap-1.5">
         {reports.slice(0, 4).map((r) => (
-          <li key={r.reported_at} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-            r.was_raining ? 'bg-[#E5F1FB] text-[#0071E3]' : 'bg-[#E8F8ED] text-[#1B7A3D]'
-          }`}>
-            <Icon name={INTENSITY_ICON[r.intensity] ?? 'sun'} className="h-3 w-3" />
-            {timeAgo(r.reported_at)} · {t(INTENSITY_KEY[r.intensity] ?? 'intensity.none')}
+          <li
+            key={r.reported_at}
+            className={`inline-flex items-center gap-1 rounded-[6px] border px-2 py-1 text-[12px] font-medium tabular-nums ${
+              r.was_raining
+                ? 'border-[var(--sem-radar-border)] bg-[var(--sem-radar-tint)] text-[var(--sem-radar)]'
+                : 'border-[var(--sem-go-border)] bg-[var(--sem-go-tint)] text-[var(--sem-go)]'
+            }`}
+          >
+            <Icon name={INTENSITY_ICON[r.intensity] ?? 'sun'} className="h-3.5 w-3.5" />
+            <span>{timeAgo(r.reported_at)} · {t(INTENSITY_KEY[r.intensity] ?? 'intensity.none')}</span>
           </li>
         ))}
       </ul>

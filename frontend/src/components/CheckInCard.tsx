@@ -4,6 +4,10 @@ import Icon from './Icon';
 import { serverMsg, useLang } from '../i18n';
 import type { Court } from '../types';
 
+/**
+ * Personal session check-in card (Plan A: light-paper, hallmark-design):
+ * - L1 .paper-card with var(--brand-primary) CTA (min-h-11) and bg-[var(--paper-inset)] duration pills (min-h-11).
+ */
 export default function CheckInCard({ court }: { court: Court }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
@@ -18,6 +22,7 @@ export default function CheckInCard({ court }: { court: Court }) {
   ];
 
   const submit = async (h: number) => {
+    if (busy) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -34,28 +39,34 @@ export default function CheckInCard({ court }: { court: Court }) {
   };
 
   return (
-    <section className="ios-card mx-4 mt-4 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-[15px] font-bold tracking-tight">{t('check.title')}</h2>
-          <p className="mt-0.5 text-[12px] text-[#8E8E93]">
+    <section className="paper-card mx-4 mt-3 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-bold tracking-normal text-[var(--ink-primary)]">{t('check.title')}</h2>
+          <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
             {t('check.note')}
           </p>
         </div>
         <button
+          type="button"
           onClick={() => setOpen((v) => !v)}
-          className="shrink-0 rounded-full bg-[#007AFF] px-3.5 py-2 text-[13px] font-semibold text-white active:opacity-80"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-[var(--brand-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--brand-primary-hover)]"
         >
-          <Icon name="ball" className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
-          {t('check.cta')}
+          <Icon name="ball" className="h-4 w-4" />
+          <span>{t('check.cta')}</span>
         </button>
       </div>
 
       {open && (
-        <div className="mt-2.5 flex gap-2">
+        <div className="mt-3 grid grid-cols-3 gap-2">
           {durations.map((d) => (
-            <button key={d.h} onClick={() => submit(d.h)} disabled={busy}
-                    className="flex-1 rounded-[12px] bg-[#F2F2F7] py-2 text-[12px] font-semibold text-[#3C3C43] active:bg-[#E5E5EA] disabled:opacity-50">
+            <button
+              key={d.h}
+              type="button"
+              onClick={() => submit(d.h)}
+              disabled={busy}
+              className="min-h-11 rounded-[10px] border border-[var(--hairline)] bg-[var(--paper-inset)] px-2 text-[13px] font-semibold tabular-nums text-[var(--ink-primary)] transition-colors hover:border-[var(--hairline-strong)] hover:bg-[var(--paper-hover)] disabled:opacity-50"
+            >
               {d.label}
             </button>
           ))}
@@ -63,7 +74,12 @@ export default function CheckInCard({ court }: { court: Court }) {
       )}
 
       {message && (
-        <p className={`mt-2 text-xs ${tone === 'ok' ? 'text-[#1B7A3D]' : 'text-[#C0392B]'}`}>
+        <p
+          role="status"
+          className={`mt-2.5 text-[12px] font-medium leading-relaxed ${
+            tone === 'ok' ? 'text-[var(--sem-go)]' : 'text-[var(--sem-danger)]'
+          }`}
+        >
           {message}
         </p>
       )}

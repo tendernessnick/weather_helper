@@ -5,6 +5,12 @@ import type { Court } from '../types';
 import { hkDateKey, hkFormat, hkTimestamp } from '../utils/hkTime';
 import { reminderCopy } from './reminder-copy';
 
+/**
+ * 30-min pre-play rain-risk reminder subscription card
+ * (Plan A: light-paper, hallmark-design):
+ * - Styled datetime-local input in --paper-inset with --hairline-strong border and min-h-11.
+ * - Preserves exact label, button text, and validation/success messages for browser-smoke.mjs.
+ */
 function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64.length % 4)) % 4);
   const b64 = (base64 + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -80,7 +86,6 @@ export default function SubscribeBox({ court }: { court: Court }) {
           }
           const { public_key } = await api.pushPublicKey();
           if (!public_key) throw new Error(t('sub.noServer'));
-          // ready never resolves without an active worker (e.g. dev mode).
           const reg = await within(navigator.serviceWorker.ready, 5_000);
           const sub = await within(reg.pushManager.subscribe({
             userVisibleOnly: true,
@@ -90,8 +95,6 @@ export default function SubscribeBox({ court }: { court: Court }) {
             endpoint: string;
             keys: { p256dh: string; auth: string };
           };
-          // The labelled input contains Hong Kong wall time. Keep the API's
-          // naive HK format rather than reinterpreting it in the device zone.
           await api.subscribe({
             subscription: { endpoint: json.endpoint, keys: json.keys },
             court_id: court.id,
@@ -125,15 +128,18 @@ export default function SubscribeBox({ court }: { court: Court }) {
   };
 
   return (
-    <section className="ios-card mx-4 mt-4 p-4">
-      <h2 className="text-[15px] font-bold tracking-tight">{t('sub.title')}</h2>
-      <p className="mt-1 text-[12px] text-slate-500">
+    <section className="paper-card mx-4 mt-3 p-4">
+      <h2 className="text-[15px] font-bold tracking-normal text-[var(--ink-primary)]">{t('sub.title')}</h2>
+      <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
         {t('sub.note')}
       </p>
-      <label htmlFor={`play-at-${court.id}`} className="mt-3 block text-[12px] font-medium text-slate-600">
+      <label
+        htmlFor={`play-at-${court.id}`}
+        className="mt-3 block text-[12px] font-semibold text-[var(--ink-primary)]"
+      >
         {copy.timeLabel}
       </label>
-      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+      <div className="mt-1.5 flex flex-col gap-2.5 sm:flex-row sm:items-center">
         <input
           id={`play-at-${court.id}`}
           type="datetime-local"
@@ -142,18 +148,24 @@ export default function SubscribeBox({ court }: { court: Court }) {
           disabled={busy}
           onChange={(e) => { setPlayAt(e.target.value); setMessage(null); }}
           aria-invalid={tone === 'err' && message === copy.invalidTime}
-          className="min-h-11 min-w-0 max-w-full flex-1 rounded-[10px] border-0 bg-[#F2F2F7] px-2.5 py-2 text-sm outline-none focus:ring-2 focus:ring-[#0071E3]/40"
+          className="min-h-11 w-full min-w-0 rounded-[10px] border border-[var(--hairline-strong)] bg-[var(--paper-inset)] px-3 py-2 text-[14px] tabular-nums text-[var(--ink-primary)] transition-colors focus:border-[var(--brand-primary)] focus:outline-none disabled:opacity-60 sm:flex-1"
         />
         <button
+          type="button"
           onClick={subscribe}
           disabled={busy}
-          className="min-h-11 rounded-full bg-[#007AFF] px-3.5 py-2 text-[13px] font-semibold text-white disabled:bg-black/20"
+          className="min-h-11 w-full shrink-0 rounded-[10px] bg-[var(--brand-primary)] px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--brand-primary-hover)] disabled:cursor-not-allowed disabled:bg-[var(--paper-inset)] disabled:text-[var(--ink-muted)] sm:w-auto"
         >
           {busy ? t('sub.busy') : t('sub.cta')}
         </button>
       </div>
       {message && (
-        <p role="status" className={`mt-2 text-xs leading-relaxed ${tone === 'ok' ? 'text-emerald-700' : 'text-rose-600'}`}>
+        <p
+          role="status"
+          className={`mt-2.5 text-[12px] font-medium leading-relaxed ${
+            tone === 'ok' ? 'text-[var(--sem-go)]' : 'text-[var(--sem-danger)]'
+          }`}
+        >
           {message}
         </p>
       )}

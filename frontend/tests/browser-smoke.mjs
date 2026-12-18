@@ -78,6 +78,70 @@ async function installFixtures(page, state) {
     if (url.pathname === '/api/map/rain') return send({ fetched_at: state.mapStale ? hk(fixedNow - 4*hourMs) : issuedAt, steps: [1, 2, 3, 4].map((n) => ({ ending: hk(fixedNow + n * 30 * 60_000), cells: [] })) });
     if (url.pathname === '/api/checkins/report') return send({ total: 0, rain_sessions: 0, gamble_wins: 0, sessions: [] });
     if (url.pathname === '/api/feedback/status') return send({ cooldown_remaining_sec: 0, feedback_today: 0, daily_limit: 5 });
+    if (url.pathname === '/api/stats/overview') return send({
+      window_days: 30,
+      open_meteo: {
+        n: 120, brier: 0.14, bss: 0.22,
+        decomposition: { reliability: 0.02, resolution: 0.05, uncertainty: 0.12, base_rate: 0.15 },
+        reliability: [
+          { lo: 0, hi: 20, n: 60, mean_forecast: 0.1, observed_freq: 0.08, ci: [0.03, 0.18] },
+          { lo: 20, hi: 40, n: 30, mean_forecast: 0.3, observed_freq: 0.25, ci: [0.12, 0.43] },
+          { lo: 40, hi: 60, n: 20, mean_forecast: 0.5, observed_freq: 0.45, ci: [0.25, 0.66] },
+        ],
+        accuracy: 0.85, pod: 0.72, pod_ci: [0.55, 0.85], far: 0.2, far_ci: [0.1, 0.34],
+        heidke: 0.51, peirce: 0.52, hits: 18, misses: 7, false_alarms: 11, correct_negatives: 84,
+      },
+      hko_f3: {
+        n: 90, brier: null, bss: null, decomposition: null,
+        accuracy: 0.88, pod: 0.78, pod_ci: [0.6, 0.9], far: 0.15, far_ci: [0.07, 0.29],
+        heidke: 0.6, peirce: 0.63, hits: 14, misses: 4, false_alarms: 7, correct_negatives: 65,
+        onsets: 6, onset_capture_rate: 0.67,
+      },
+    });
+    if (url.pathname === '/api/stats/lead-decay') return send({
+      l3: { n: 40, brier: 0.11, bss: 0.28, accuracy: 0.89, pod: 0.8, far: 0.15, accumulating: false },
+      l12: { n: 60, brier: 0.14, bss: 0.18, accuracy: 0.84, pod: 0.7, far: 0.22, accumulating: false },
+      l24: { n: 50, brier: 0.17, bss: 0.08, accuracy: 0.79, pod: 0.6, far: 0.28, accumulating: false },
+      l48: { n: 12, brier: null, bss: null, accuracy: null, pod: null, far: null, accumulating: true },
+    });
+    if (url.pathname === '/api/stats/hourly-profile') return send({
+      threshold_pct: 50,
+      profile: Array.from({ length: 24 }, (_, h) => ({
+        hour: h, rain_events: 10, miss_rate: h % 3 === 0 ? 0.3 : 0.15, miss_ci: [0.05, 0.45], false_alarms: 1,
+      })),
+    });
+    if (url.pathname === '/api/stats/courts') return send({
+      group_rate: 0.84,
+      courts: courts.map((c, i) => ({
+        court_id: c.id, name_sc: c.name_sc, name_tc: c.name_tc, name_en: c.name_en,
+        n: 40 - i * 5, raw_accuracy: 0.86 - i * 0.02, shrunk_accuracy: 0.85 - i * 0.015,
+        ci: [0.72, 0.93], misses: 2 + i, false_alarms: 3, microclimate: i === 0,
+      })),
+    });
+    if (url.pathname === '/api/stats/quality-trend') return send({
+      days: Number(url.searchParams.get('days') || 90),
+      window_n: 120,
+      window_accuracy: 0.84,
+      series: [
+        { date: '2026-11-01', n: 20, accuracy: 0.82, brier: 0.15, n_7d: 40, acc_7d: 0.82, brier_7d: 0.15 },
+        { date: '2026-11-08', n: 22, accuracy: 0.86, brier: 0.12, n_7d: 45, acc_7d: 0.85, brier_7d: 0.13 },
+        { date: '2026-11-14', n: 18, accuracy: 0.88, brier: 0.11, n_7d: 42, acc_7d: 0.87, brier_7d: 0.12 },
+      ],
+    });
+    if (url.pathname === '/api/stats/dry-ranking') return send({
+      month: Number(url.searchParams.get('month') || 0),
+      city_avg_pct: 12.4,
+      courts: courts.map((c, i) => ({
+        court_id: c.id, name_sc: c.name_sc, name_tc: c.name_tc, name_en: c.name_en,
+        district_tc: c.district_tc, district_en: c.district_en,
+        rain_pct: 10 + i * 2.5, diff_pct: i === 0 ? -2.4 : i === 1 ? 0.1 : 2.6,
+      })),
+    });
+    if (url.pathname === '/api/stats/disagreement') return send({
+      window_days: 30, n: 150, agree_n: 120,
+      agree_rain_n: 20, agree_rain_acc: 0.85, agree_dry_n: 100, agree_dry_acc: 0.91,
+      om_wet_n: 18, om_wet_right: 11, f3_wet_n: 12, f3_wet_right: 8,
+    });
     return send({ detail: `Unmocked ${url.pathname}` }, 503);
   });
 }
@@ -168,6 +232,11 @@ try {
       state.weather = 'warning';
       await page.reload();
       await planner.getByText('Check the weather warnings first', { exact: true }).waitFor();
+      const warningBanner = page.locator('main .paper-card').filter({ hasText: 'Fixture thunderstorm warning' });
+      await warningBanner.waitFor();
+      const warningBg = await warningBanner.evaluate((el) => getComputedStyle(el).backgroundColor);
+      assert.notEqual(warningBg, 'rgb(255, 255, 255)', 'warning banner must not be overridden to white by .paper-card');
+      assert.notEqual(warningBg, 'rgba(0, 0, 0, 0)', 'warning banner must have tinted background');
       await page.screenshot({ path: `${output}/planner-warning-mobile.png` });
     } finally { await context.close(); }
   });
@@ -310,12 +379,125 @@ try {
             }
           }
           if (lang==='en') {
-            const axe=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa']).disableRules(['color-contrast']).analyze();
+            const axe=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa']).analyze();
             assert.deepEqual(axe.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>n.target)})),[]);
           }
         }
       } finally {await context.close();}
     }
+  });
+
+  await check('ReportSheet Vaul bottom drawer opens, survives re-render, closes via Escape and restores focus', async () => {
+    const { context, page } = await contextFor('en');
+    try {
+      await page.goto(`${base}/courts/victoria`);
+      const trigger = page.getByRole('button', { name: 'Report rain', exact: true });
+      await trigger.waitFor();
+      await trigger.click();
+      const dialog = page.locator('[role="dialog"][aria-modal="true"]');
+      await dialog.waitFor();
+      const noRainBtn = dialog.getByRole('button', { name: 'No rain', exact: true });
+      await noRainBtn.waitFor();
+      await noRainBtn.click();
+      await dialog.getByRole('alert').waitFor();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    } finally { await context.close(); }
+  });
+
+  await check('FeedbackSheet Vaul bottom drawer opens from footer and dismisses via close button', async () => {
+    const { context, page } = await contextFor('en');
+    try {
+      await page.goto(base);
+      const trigger = page.locator('footer').getByRole('button', { name: 'Feedback', exact: true });
+      await trigger.waitFor();
+      await trigger.click();
+      const dialog = page.locator('[role="dialog"][aria-modal="true"]');
+      await dialog.waitFor();
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    } finally { await context.close(); }
+  });
+
+  await check('CourtDetail collapsible venue metadata bar reveals details and court feedback trigger', async () => {
+    const { context, page } = await contextFor('en');
+    try {
+      await page.goto(`${base}/courts/victoria`);
+      const details = page.locator('main details').first();
+      await details.waitFor();
+      assert.equal(await details.evaluate((el) => el.open), false);
+      await details.locator('summary').click();
+      assert.equal(await details.evaluate((el) => el.open), true);
+      await details.getByText('Fixture address', { exact: true }).waitFor();
+      await details.locator('a[href="tel:12345678"]').waitFor();
+      const problemBtn = details.getByRole('button', { name: 'Report a problem with this court', exact: true });
+      await problemBtn.waitFor();
+      await problemBtn.click();
+      const dialog = page.locator('[role="dialog"][aria-modal="true"]');
+      await dialog.waitFor();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+    } finally { await context.close(); }
+  });
+
+  await check('Insights & Admin render cleanly with copy state transition, zero overflow and axe-core pass', async () => {
+    const { context, page } = await contextFor('en');
+    try {
+      await page.goto(`${base}/insights`);
+      const h1 = page.locator('main h1');
+      await h1.waitFor();
+      assert.equal((await h1.textContent())?.trim(), 'Forecast Insights');
+      await page.getByRole('heading', { name: 'Open-Meteo hourly probability', exact: true }).waitFor();
+      await page.getByRole('button', { name: /Recover with your passcode/ }).click();
+      const copyBtn = page.getByRole('button', { name: 'Copy', exact: true });
+      await copyBtn.waitFor();
+      await copyBtn.click();
+      await page.getByRole('button', { name: 'Copied', exact: true }).waitFor();
+      await page.clock.runFor(1700);
+      await page.getByRole('button', { name: 'Copy', exact: true }).waitFor();
+      for (const width of [320, 390, 768, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `/insights/${width}`);
+      }
+      const insightsAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+      assert.deepEqual(insightsAxe.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target) })), []);
+
+      await page.goto(`${base}/admin`);
+      await page.locator('main h1').waitFor();
+      assert.equal((await page.locator('main h1').textContent())?.trim(), 'Admin');
+      await page.locator('#admin-token-input').waitFor();
+      for (const width of [320, 390, 768, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `/admin/${width}`);
+      }
+      const adminAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+      assert.deepEqual(adminAxe.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map((n) => n.target) })), []);
+    } finally { await context.close(); }
+  });
+
+  await check('capture Plan A multi-viewport screenshots across all 6 routes', async () => {
+    const routes = [
+      { name: 'home', path: '/', ready: 'main a[href="/courts"]' },
+      { name: 'courts', path: '/courts', ready: 'main a[href="/courts/victoria"]' },
+      { name: 'court-detail', path: '/courts/victoria', ready: '#play-plan-title' },
+      { name: 'best', path: '/best', ready: 'main a[href^="/courts/"]' },
+      { name: 'insights', path: '/insights', ready: 'h2' },
+      { name: 'admin', path: '/admin', ready: '#admin-token-input' },
+    ];
+    const { context, page } = await contextFor('en');
+    try {
+      for (const route of routes) {
+        await page.goto(`${base}${route.path}`);
+        await page.locator('main h1').waitFor();
+        await page.locator(route.ready).first().waitFor();
+        for (const width of [390, 1280]) {
+          await page.setViewportSize({ width, height: 844 });
+          await page.screenshot({ path: `${output}/redesign-${route.name}-${width}.png`, fullPage: true });
+        }
+      }
+    } finally { await context.close(); }
   });
 
   assert.deepEqual(report.pageErrors, [], 'unhandled browser errors');

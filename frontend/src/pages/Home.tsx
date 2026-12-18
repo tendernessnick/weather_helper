@@ -1,3 +1,5 @@
+/* Plan A ("Court Paper & Swiss Telemetry") — migrated from:
+ * light-paper, diagram-design, hallmark-design, ai-content-slop */
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
@@ -15,17 +17,21 @@ const INTENSITY_KEY: Record<string, TKey> = {
   moderate: 'intensity.moderate', heavy: 'intensity.heavy',
 };
 
-const STEPS: { icon: string; tile: string; title: TKey; body: TKey }[] = [
-  { icon: 'chart', tile: 'bg-[#007AFF]', title: 'home.step1Title', body: 'home.step1Body' },
-  { icon: 'people', tile: 'bg-[#34C759]', title: 'home.step2Title', body: 'home.step2Body' },
-  { icon: 'gauge', tile: 'bg-[#FF9500]', title: 'home.step3Title', body: 'home.step3Body' },
+const STEPS: { num: string; title: TKey; body: TKey }[] = [
+  { num: '01', title: 'home.step1Title', body: 'home.step1Body' },
+  { num: '02', title: 'home.step2Title', body: 'home.step2Body' },
+  { num: '03', title: 'home.step3Title', body: 'home.step3Body' },
 ];
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <div className="rounded-[14px] bg-[#161616]/[0.045] p-3 ring-1 ring-white/40">
-      <div className="text-[22px] font-bold tabular-nums tracking-tight">{value}</div>
-      <div className="mt-0.5 text-[10px] leading-snug text-slate-500">{label}</div>
+    <div className="rounded-[10px] bg-[var(--paper-inset)] p-3">
+      <div className="text-[22px] font-bold leading-tight tabular-nums text-[var(--ink-primary)]">
+        {value}
+      </div>
+      <div className="mt-1 text-[12px] leading-snug text-[var(--ink-secondary)]">
+        {label}
+      </div>
     </div>
   );
 }
@@ -111,48 +117,49 @@ export default function Home() {
   return (
     <div className="pb-4">
       {/* hero */}
-      <div className="px-6 pb-2 pt-12 text-center">
-        <span className="relative mx-auto flex h-20 w-20 items-center justify-center">
-          <span aria-hidden className="absolute -inset-7 rounded-full bg-[#34C759]/30 blur-2xl" />
-          <span className="relative flex h-20 w-20 items-center justify-center rounded-[24px] bg-gradient-to-b from-[#3DD968] to-[#1FA84C] text-white shadow-[0_14px_30px_-8px_rgba(52,199,89,0.6)] ring-1 ring-white/40">
-            <Icon name="ball" className="h-12 w-12" strokeWidth={1.6} />
-          </span>
+      <div className="px-6 pb-3 pt-10 text-center">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-[16px] bg-[var(--brand-primary)] text-[var(--accent-court)]">
+          <Icon name="ball" className="h-8 w-8" strokeWidth={1.7} />
         </span>
-        <h1 className="mt-5 text-[28px] font-bold leading-tight tracking-tight">
+        <h1 className="display-tight mt-4 text-[26px] font-bold leading-tight text-[var(--ink-primary)] sm:text-[32px]">
           {t('home.heroTitle')}
         </h1>
-        <p className="mx-auto mt-2 max-w-[320px] text-[13px] leading-relaxed text-[#5B5B60] [text-wrap:balance]">
+        <p className="mx-auto mt-2 max-w-[360px] text-[14px] leading-relaxed text-[var(--ink-secondary)] [text-wrap:balance]">
           {t('home.heroSub')}
         </p>
-        {/* participation pitch, moved up next to the CTAs it is meant to drive */}
-        <div className="mx-auto mt-4 max-w-[340px] rounded-[16px] border border-white/70 bg-white/45 px-4 py-3 text-left backdrop-blur-xl">
-          <p className="text-[12.5px] font-bold text-[#177A3E]">{t('home.callTitle')}</p>
-          <p className="mt-0.5 text-[11.5px] leading-relaxed text-slate-500 [text-wrap:pretty]">{t('home.callBody')}</p>
-        </div>
-        <div className="mx-auto mt-4 max-w-[340px] space-y-3">
+
+        <div className="mx-auto mt-5 max-w-[340px] space-y-2.5">
           <Link
             to="/courts"
-            className="block rounded-full bg-gradient-to-b from-[#3DD968] to-[#26B455] px-5 py-3.5 text-[15px] font-semibold text-white shadow-[0_10px_24px_-8px_rgba(52,199,89,0.65)] ring-1 ring-white/30 transition active:from-[#1FA84C] active:to-[#178F41]"
+            className="flex min-h-11 items-center justify-center rounded-[10px] bg-[var(--brand-primary)] px-5 py-2.5 text-[15px] font-semibold text-white transition-colors hover:bg-[var(--brand-primary-hover)] active:bg-[var(--brand-primary-hover)]"
           >
             {t('home.ctaCourts')} →
           </Link>
           <button
+            type="button"
             onClick={goToNearest}
             disabled={locating}
-            className="block w-full rounded-full border border-white/80 bg-white/50 px-5 py-3.5 text-[15px] font-semibold text-[#177A3E] shadow-[0_6px_18px_-8px_rgba(17,17,20,0.18)] backdrop-blur-xl transition active:bg-white/75 disabled:opacity-60"
+            className="flex min-h-11 w-full items-center justify-center rounded-[10px] border border-[var(--hairline-strong)] bg-[var(--paper-card)] px-5 py-2.5 text-[15px] font-semibold text-[var(--brand-primary)] transition-colors hover:bg-[var(--paper-inset)] active:bg-[var(--paper-hover)] disabled:opacity-60"
           >
             {locating ? t('home.locating') : t('home.ctaReport')}
           </button>
         </div>
+
+        <p className="mx-auto mt-3 max-w-[340px] text-[12px] leading-relaxed text-[var(--ink-secondary)]">
+          {t('home.callTitle')}
+        </p>
+
         {locateHint && (
-          <p className="mt-2 text-center text-[11px] text-[#8A6100]">{locateHint}</p>
+          <p className="mt-2 text-center text-[12px] font-medium text-[var(--sem-caution-ink)]">
+            {locateHint}
+          </p>
         )}
       </div>
 
-      {/* live stats */}
+      {/* live telemetry */}
       {stats && (
-        <section className="ios-card mx-4 mt-4 p-4">
-          <div className="grid grid-cols-2 gap-2">
+        <section className="paper-card mx-4 mt-4 p-4">
+          <div className="grid grid-cols-2 gap-2.5">
             <Stat value={stats.courts} label={t('home.statCourts')} />
             <Stat value={stats.median} label={t('home.statMedian')} />
             <Stat value={stats.reports} label={t('home.statReports')} />
@@ -161,18 +168,22 @@ export default function Home() {
         </section>
       )}
 
-      {/* what is this */}
-      <section className="ios-card mx-4 mt-4 p-4">
-        <h2 className="text-[15px] font-bold tracking-tight">{t('home.whatTitle')}</h2>
-        <div className="mt-3 space-y-3.5">
+      {/* 3-step explainer */}
+      <section className="paper-card mx-4 mt-4 p-4">
+        <h2 className="text-[15px] font-bold text-[var(--ink-primary)]">{t('home.whatTitle')}</h2>
+        <div className="mt-2 divide-y divide-[var(--hairline)]">
           {STEPS.map((s) => (
-            <div key={s.title} className="flex gap-3">
-              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white ${s.tile}`}>
-                <Icon name={s.icon} className="h-5 w-5" strokeWidth={1.6} />
+            <div key={s.num} className="flex items-start gap-3 py-3 first:pt-2 last:pb-1">
+              <span className="mt-0.5 flex h-7 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[var(--paper-inset)] font-mono text-[12px] font-semibold tabular-nums text-[var(--brand-primary)]">
+                {s.num}
               </span>
               <div className="min-w-0">
-                <p className="text-[13px] font-bold">{t(s.title)}</p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-[#6D6D72]">{t(s.body)}</p>
+                <p className="text-[14px] font-semibold text-[var(--ink-primary)]">
+                  {t(s.title).replace(/^[①②③]\s*/, '')}
+                </p>
+                <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+                  {t(s.body)}
+                </p>
               </div>
             </div>
           ))}
@@ -180,37 +191,50 @@ export default function Home() {
       </section>
 
       {/* community pulse */}
-      <section className="ios-card mx-4 mt-4 p-4">
-        <h2 className="text-[15px] font-bold tracking-tight">{t('home.pulseTitle')}</h2>
+      <section className="paper-card mx-4 mt-4 p-4">
+        <h2 className="text-[15px] font-bold text-[var(--ink-primary)]">{t('home.pulseTitle')}</h2>
         {pulse === null ? (
-          <p className="mt-3 text-center text-[11px] text-slate-400">{t('common.loading')}</p>
+          <p className="mt-3 text-center text-[13px] text-[var(--ink-secondary)]">{t('common.loading')}</p>
         ) : pulse.length === 0 ? (
-          <p className="mt-2 text-[11px] leading-relaxed text-[#8E8E93]">
-            <Icon name="people" className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
-            {t('home.pulseEmpty')}
+          <p className="mt-2.5 flex items-center gap-1.5 text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+            <Icon name="people" className="h-4 w-4 shrink-0 text-[var(--ink-secondary)]" />
+            <span>{t('home.pulseEmpty')}</span>
           </p>
         ) : (
-          <ul className="mt-2 divide-y divide-black/5">
+          <ul className="mt-2 divide-y divide-[var(--hairline)]">
             {pulse.map((r) => (
               <li key={`${r.court_id}-${r.created_at}`}>
-                <Link to={`/courts/${r.court_id}`} className="flex items-center gap-2 py-2.5">
-                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                    r.was_raining ? 'bg-[#E5F1FB] text-[#0071E3]' : 'bg-[#E8F8ED] text-[#1B7A3D]'
-                  }`}>
+                <Link
+                  to={`/courts/${r.court_id}`}
+                  className="-mx-1.5 flex items-center gap-2.5 rounded-[10px] px-1.5 py-2.5 transition-colors hover:bg-[var(--paper-inset)]"
+                >
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] ${
+                      r.was_raining
+                        ? 'bg-[var(--sem-radar-tint)] text-[var(--sem-radar)]'
+                        : 'bg-[var(--sem-go-tint)] text-[var(--sem-go)]'
+                    }`}
+                  >
                     <Icon name={INTENSITY_ICON[r.intensity] ?? 'sun'} className="h-4 w-4" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13px] font-medium">
+                    <div className="truncate text-[14px] font-medium text-[var(--ink-primary)]">
                       {courtName(
                         { name_sc: r.court_name_sc, name_tc: r.court_name_tc, name_en: r.court_name_en },
                         lang,
                       )}
                     </div>
-                    <div className="text-[11px] tabular-nums text-slate-500">{timeAgo(r.created_at)}</div>
+                    <div className="text-[12px] tabular-nums text-[var(--ink-secondary)]">
+                      {timeAgo(r.created_at)}
+                    </div>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                    r.was_raining ? 'bg-[#E5F1FB] text-[#0071E3]' : 'bg-[#E8F8ED] text-[#1B7A3D]'
-                  }`}>
+                  <span
+                    className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[12px] font-medium tabular-nums ${
+                      r.was_raining
+                        ? 'border-[var(--sem-radar-border)] bg-[var(--sem-radar-tint)] text-[var(--sem-radar)]'
+                        : 'border-[var(--sem-go-border)] bg-[var(--sem-go-tint)] text-[var(--sem-go)]'
+                    }`}
+                  >
                     {t(INTENSITY_KEY[r.intensity] ?? 'intensity.none')}
                   </span>
                 </Link>
@@ -219,8 +243,6 @@ export default function Home() {
           </ul>
         )}
       </section>
-
-      {/* participation pitch lives in the hero now; nothing after community pulse */}
     </div>
   );
 }
